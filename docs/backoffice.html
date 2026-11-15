@@ -28,6 +28,7 @@ th{background:#eef1fa}
 <script>
 var $=function(i){return document.getElementById(i)},rows=[],cfg={};
 try{cfg=JSON.parse(localStorage.getItem('bo')||'{}')}catch(e){}
+try{var m=(location.hash||'').match(/cfg=([^&]+)/);if(m){var j=JSON.parse(atob(decodeURIComponent(m[1])));cfg={url:j.url,sec:j.secret};history.replaceState(null,'',location.pathname)}}catch(e){}
 $('url').value=cfg.url||'';$('sec').value=cfg.sec||'';
 function api(body){return fetch(cfg.url,{method:'POST',body:JSON.stringify(Object.assign({secret:cfg.sec},body)),headers:{'Content-Type':'text/plain;charset=utf-8'},redirect:'follow'}).then(function(r){return r.json()})}
 function load(){$('msg').textContent='Load ho raha hai...';api({action:'list'}).then(function(r){
