@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Site Visit - Backoffice</title>
+<style>
+body{font-family:system-ui,Segoe UI,Roboto,sans-serif;margin:0;background:#f4f6fb;color:#1c2333}
+header{background:#1a3a8f;color:#fff;padding:14px 18px;font-weight:700;font-size:18px;display:flex;gap:10px;align-items:center}
+main{max-width:1000px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid #dde2ee;border-radius:12px;padding:14px;margin-bottom:12px}
+input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #c5cce0}
+input{width:100%;box-sizing:border-box;margin:4px 0 10px}
+button{background:#1a3a8f;color:#fff;border-color:#1a3a8f;cursor:pointer}
+button.alt{background:#fff;color:#1a3a8f}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+th,td{padding:9px 10px;border-bottom:1px solid #e6e9f2;text-align:left;font-size:14px}
+th{background:#eef1fa}
+.hint{color:#667;font-size:13px}
+</style></head><body>
+<header>📥 Site Visit - Backoffice <span style="flex:1"></span><button class="alt" id="out" hidden>Logout</button></header>
+<main>
+<div class="card" id="login"><b>Login</b>
+<label class="hint">Backoffice link (Apps Script URL)</label><input id="url" placeholder="https://script.google.com/macros/s/.../exec">
+<label class="hint">Secret key</label><input id="sec" type="password" autocomplete="off">
+<button id="go">Visits dikhao</button> <span class="hint" id="msg"></span></div>
+<div id="list" hidden>
+<div class="card"><input id="q" placeholder="Naam / gaon / bank se dhoondho..."><span class="hint" id="cnt"></span> <button class="alt" id="ref">Refresh</button></div>
+<table><thead><tr><th>Date</th><th>Applicant</th><th>Gaon</th><th>Bank</th><th>Visitor</th><th>Files</th></tr></thead><tbody id="tb"></tbody></table>
+</div></main>
+<script>
+var $=function(i){return document.getElementById(i)},rows=[],cfg={};
+try{cfg=JSON.parse(localStorage.getItem('bo')||'{}')}catch(e){}
+$('url').value=cfg.url||'';$('sec').value=cfg.sec||'';
+function api(body){return fetch(cfg.url,{method:'POST',body:JSON.stringify(Object.assign({secret:cfg.sec},body)),headers:{'Content-Type':'text/plain;charset=utf-8'},redirect:'follow'}).then(function(r){return r.json()})}
+function load(){$('msg').textContent='Load ho raha hai...';api({action:'list'}).then(function(r){
+ if(!r.ok){$('msg').textContent=r.error||'galat secret/link';return}
+ rows=r.rows;localStorage.setItem('bo',JSON.stringify(cfg));$('login').hidden=true;$('list').hidden=false;$('out').hidden=false;draw()
+}).catch(function(e){$('msg').textContent='Connect nahi hua: '+e.message})}
+function draw(){var q=$('q').value.toLowerCase(),tb=$('tb');tb.innerHTML='';var n=0;
+ rows.forEach(function(r){var t=(r.applicant+' '+r.village+' '+r.bank+' '+r.visitBy).toLowerCase();if(q&&t.indexOf(q)<0)return;n++;
+  var tr=document.createElement('tr');
+  [String(r.date||r.time).slice(0,10),r.applicant,r.village,r.bank,r.visitBy].forEach(function(x){var td=document.createElement('td');td.textContent=x==null?'':x;tr.appendChild(td)});
+  var td=document.createElement('td');
+  if(r.pdfId){var b=document.createElement('button');b.textContent='PDF';b.onclick=function(){get(r.pdfId,b)};td.appendChild(b);td.append(' ')}
+  if(r.xlsxId){var c=document.createElement('button');c.className='alt';c.textContent='Excel';c.onclick=function(){get(r.xlsxId,c)};td.appendChild(c)}
+  if(r.lat){var a=document.createElement('a');a.href='https://www.google.com/maps?q='+r.lat+','+r.lon;a.target='_blank';a.textContent=' 📍';td.appendChild(a)}
+  tr.appendChild(td);tb.appendChild(tr)});
+ $('cnt').textContent=n+' visits '}
+function get(id,btn){var t=btn.textContent;btn.textContent='...';api({action:'file',id:id}).then(function(r){btn.textContent=t;
+ if(!r.ok)return alert(r.error);var bin=atob(r.data),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+ var url=URL.createObjectURL(new Blob([u],{type:r.mime}));var a=document.createElement('a');a.href=url;
+ if(/pdf/.test(r.mime)){a.target='_blank'}else{a.download=r.name}document.body.appendChild(a);a.click();a.remove()}).catch(function(e){btn.textContent=t;alert(e.message)})}
+$('go').onclick=function(){cfg={url:$('url').value.trim(),sec:$('sec').value.trim()};load()};
+$('ref').onclick=load;$('q').oninput=draw;$('out').onclick=function(){localStorage.removeItem('bo');location.reload()};
+if(cfg.url&&cfg.sec)load();
+</script></body></html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a3a8f">
+<title>Site Visit</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="logo">Site Visit</div><nav>
+  <button class="tab on" data-t="form">Form</button><button class="tab" data-t="history">History</button><button class="tab" data-t="settings">⚙️ Settings</button></nav></header>
+<main>
+  <section id="screen_form"><div id="form"></div></section>
+  <section id="screen_preview" hidden><div id="pvStatus" class="status"></div><div id="pages"></div></section>
+  <section id="screen_history" hidden><div id="histList"></div></section>
+  <section id="screen_settings" hidden>
+    <div class="card pad">
+      <h3>Backoffice connection</h3>
+      <p class="hint">Admin se "Web app link" aur "Secret key" lekar yahan daalo. Link khali chhodoge to PDF sirf phone par banegi.</p>
+      <div class="fld wide"><label>Backoffice link (Apps Script URL)</label><input id="cfgUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"></div>
+      <div class="fld wide"><label>Secret key</label><input id="cfgSecret" type="text" autocomplete="off"></div>
+      <div class="fld wide"><label>Mera naam (Visit done by)</label><input id="cfgName" type="text"></div>
+      <div class="row"><button class="btn primary" id="btnSaveCfg">Save</button><button class="btn" id="btnTest">Connection test</button></div>
+      <div class="row"><button class="btn" id="btnMagic">🔗 Visitor ka link banao (setting ke saath)</button></div>
+    </div>
+  </section>
+</main>
+<footer id="bar_form"><button class="btn ghost" id="btnNew">Naya</button><button class="btn primary big" id="btnSubmit">PDF banao &amp; bhejo</button></footer>
+<footer id="bar_preview" hidden><button class="btn ghost" id="btnBack">← Form</button><button class="btn" id="btnResend">Bhejo</button><button class="btn primary" id="btnShare">PDF Share</button><button class="btn primary" id="btnXlsx" hidden>Excel Share</button></footer>
+<div id="busy"><div class="spin"></div><div id="busyMsg"></div></div>
+<div id="toast"></div>
+<script src="lib/pdf.min.js"></script>
+<script src="app.js"></script>
+<script>if("serviceWorker" in navigator&&location.protocol==="https:"&&!window.Capacitor?.isNativePlatform?.())navigator.serviceWorker.register("sw.js").catch(function(){});</script>
+</body>
+</html>

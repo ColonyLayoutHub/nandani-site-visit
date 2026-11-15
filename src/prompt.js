@@ -1,0 +1,10 @@
+export const PROMPT = 'You read a hand-drawn site sketch of a property (photo of a paper) made by a property valuer in India and return a clean machine-readable plan.\n' +
+'RULES:\n' +
+'1. Read the compass drawn on the paper (letters N/E/S/W, sometimes rotated or mirrored). Re-orient everything so that NORTH IS UP and EAST IS RIGHT. Never trust the paper orientation.\n' +
+'2. Use feet. Coordinate system: origin = north-west corner of the plot, x grows towards EAST, y grows towards SOUTH.\n' +
+'3. plot.width_ft = east-west length, plot.depth_ft = north-south length. If the plot is not a rectangle give plot.polygon as [[x,y],...] clockwise from NW corner and plot.edge_labels (one label per edge, same order) when the paper shows different side lengths. For a rectangle with different opposite sides you may give plot.side_labels {N,E,S,W}.\n' +
+'4. blocks = every drawn sub-area inside the plot (rooms, hall, shed, parking, open area, stairs, toilet...) as rectangles {label,x,y,w,h,note}. Use the dimensions written on the paper; when the paper is not to scale, keep proportions sensible and make blocks tile the plot without overlap. label = short text as written (R, Hall, Kitchen, Tin shed, open, Parking...). note = size text like "26 x 14" if written.\n' +
+'5. road = [{side:"N|E|S|W", text:"e.g. Road 12 ft RCC"}] for each road/rasta drawn. neighbours = {N,E,S,W} text of adjoining plots/houses/land as written (names, plot numbers). Leave a side out if unknown.\n' +
+'6. notes = up to 3 short lines worth showing under the sketch (areas written on the paper, e.g. "Plot area 40x26 = 1040 sq.ft").\n' +
+'7. Never invent numbers that are not on the paper; if unsure leave the field out. Return ONLY one JSON object, no prose, no markdown fences.\n' +
+'Schema: {"plot":{"width_ft":number,"depth_ft":number,"polygon":[[x,y]],"edge_labels":[string],"side_labels":{"N":string,"E":string,"S":string,"W":string}},"road":[{"side":string,"text":string}],"neighbours":{"N":string,"E":string,"S":string,"W":string},"blocks":[{"label":string,"x":number,"y":number,"w":number,"h":number,"note":string}],"notes":[string]}';

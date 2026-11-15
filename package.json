@@ -1,0 +1,22 @@
+{
+  "name": "nandani-site-visit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nandani Associates - Site Visit app (form to PDF, location nearby, sketch redraw)",
+  "scripts": {
+    "build": "node build.mjs",
+    "sync": "npm run build && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.3",
+    "@capacitor/cli": "^6.2.3",
+    "@capacitor/core": "^6.2.3",
+    "@capacitor/filesystem": "^6.0.4",
+    "@capacitor/geolocation": "^6.1.1",
+    "@capacitor/share": "^6.0.4",
+    "esbuild": "^0.28.2",
+    "jspdf": "^2.5.2",
+    "jszip": "^3.10.2",
+    "pdfjs-dist": "^3.11.174"
+  }
+}

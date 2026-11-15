@@ -1,0 +1,9 @@
+{
+  "appId": "com.nandani.sitevisit",
+  "appName": "Site Visit",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}
