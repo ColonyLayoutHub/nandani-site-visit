@@ -19,7 +19,8 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const toB64 = P.toB64;
 
 // ---------------- state ----------------
-const blank = () => ({ date: today(), structure: [], use: [], locality: [], grade: [], slab: [], boundaries: {}, floorsTbl: {}, photos: [], visitType: 'Fresh', bank: '' });
+const newId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const blank = () => ({ caseId: newId(), date: today(), structure: [], use: [], locality: [], grade: [], slab: [], boundaries: {}, floorsTbl: {}, photos: [], visitType: 'Fresh', bank: '' });
 let S = blank();
 const hashCfg = (() => { try { const h = (location.hash || '').match(/cfg=([^&]+)/); if (!h) return null; const j = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(h[1]))))); history.replaceState(null, '', location.pathname + location.search); return j; } catch (e) { return null; } })();
 let cfg = {}; try { cfg = JSON.parse(localStorage.getItem('cfg') || '{}'); } catch (e) { cfg = {}; }
@@ -320,40 +321,49 @@ async function makePdf() {
 }
 const fname = () => `Visit_${(S.applicant || 'visit').replace(/[^\w]+/g, '_')}_${S.date || ''}.pdf`;
 
-async function submit() {
+const stripData = (o) => { const r = {}; for (const k of Object.keys(o || {})) { if (k[0] === '_' || ['sketchPhoto', 'photos', 'aiSketch'].includes(k)) continue; const x = o[k]; if (typeof x === 'string' && x.length > 3000) continue; r[k] = x; } return r; };
+const metaOf = (v) => ({ applicant: v.applicant, village: v.village, bank: v.bank, date: v.date, visitBy: v.visitBy || S.visitBy || cfg.visitBy, lat: v.lat, lon: v.lon, applNo: v.applNo });
+async function submit() {   // sirf preview banata hai - server par bhejna "Final Submit" se hota hai
   if (!S.applicant) return toast('Applicant ka naam bharo');
   if (!S.visitBy) return toast('"Visit done by" bharo');
   let buf;
   try { buf = await makePdf(); } catch (e) { busy(false); console.error(e); return toast('PDF banane mein dikkat: ' + e.message, 6000); }
-  const v = { id: Date.now() + '', createdAt: Date.now(), name: fname(), applicant: S.applicant, village: S.gali || '', bank: S.bank || '', date: S.date, pdf: buf, sent: false };
+  const old = await store.visitGet(S.caseId).catch(() => null);
+  const v = { id: S.caseId, createdAt: (old && old.createdAt) || Date.now(), name: fname(), applicant: S.applicant, village: S.gali || '', bank: S.bank || '', date: S.date, visitBy: S.visitBy, lat: S.lat, lon: S.lon, applNo: S.applNo, pdf: buf, sent: !!(old && old.sent), dirty: !!(old && old.sent && old.syncedJson !== JSON.stringify(stripData(S))), data: JSON.parse(JSON.stringify(S)), syncedJson: old ? old.syncedJson : null };
   if (P.canExcel && isSrg()) {
     try { busy('Excel report ban rahi hai...'); v.xlsx = await P.buildSrgExcel(S); v.xlsxName = 'SRG_' + (S.applicant || 'visit').replace(/[^\w]+/g, '_') + '_' + (S.date || '') + '.xlsx'; }
     catch (e) { console.error(e); toast('Excel nahi ban payi: ' + e.message, 6000); } busy(false);
   } else if (P.canExcel && S.bank) toast('Is company ka Excel template abhi nahi hai - sirf PDF bani', 6000);
   await store.visitPut(v);
   showPreview(v);
-  if (P.canSend(cfg)) await sendVisit(v); else toast('PDF ban gayi - neeche "Share / Save" dabakar WhatsApp par bhejo', 6000);
+  toast(v.sent ? 'Preview dekho - badlav theek ho to "Update submit karo" dabao' : 'Preview dekho - sab theek ho to "Final Submit" dabao', 6000);
 }
 async function sendVisit(v) {
   if (!P.canSend(cfg)) return toast('Pehle Settings mein backoffice link daalo');
-  if (!navigator.onLine) { toast('Net nahi hai - net aate hi bhej dunga'); return; }
-  busy('Backoffice ko bhej raha hoon...');
+  if (v._busy) return;
+  if (v.sent && !v.dirty) return toast('Ye case pehle hi submit ho chuka hai');
+  if (!navigator.onLine) { v.queued = true; await store.visitPut(v); toast('Net nahi hai - net aate hi apne aap submit ho jayega', 6000); return; }
+  const upd = v.sent;
+  if (!confirm(upd ? 'Badlav server par update karke backoffice ko mail bhej dein?' : 'Final submit karein? Iske baad badlav sirf "Edit" se hoga.')) return;
+  v._busy = true; busy(upd ? 'Update bhej raha hoon...' : 'Final submit ho raha hai...');
   try {
-    const r = await P.submit(cfg, { filename: v.name, pdf: v.pdf, xlsx: v.xlsx, xlsxName: v.xlsxName, meta: { applicant: v.applicant, village: v.village, bank: v.bank, date: v.date, visitBy: S.visitBy || cfg.visitBy, lat: S.lat, lon: S.lon } });
-    if (!r.ok) throw new Error(r.error || 'server error');
-    v.sent = true; v.fileUrl = r.url; await store.visitPut(v); toast('✅ Backoffice ko pahunch gayi'); updatePreviewStatus(v);
-  } catch (e) { toast('Bhejne mein dikkat: ' + (e.message || e) + ' - baad mein dobara "Bhejo" dabao', 6000); }
-  busy(false);
+    const p = { filename: v.name, pdf: v.pdf, xlsx: v.xlsx, xlsxName: v.xlsxName, caseId: v.id, data: stripData(v.data), meta: metaOf(v) };
+    const r = await (upd ? P.update : P.submit)(cfg, p);
+    if (!r.ok) { if (r.code === 'EXISTS') { v.sent = true; v.dirty = false; v.syncedJson = JSON.stringify(stripData(v.data)); await store.visitPut(v); updatePreviewStatus(v); } throw new Error(r.error || 'server error'); }
+    v.sent = true; v.dirty = false; v.queued = false; v.syncedJson = JSON.stringify(stripData(v.data)); v.fileUrl = r.url; await store.visitPut(v);
+    toast(upd ? '✅ Update ho gaya - backoffice ko mail gayi' : '✅ Submit ho gaya'); updatePreviewStatus(v); showPreviewButtons(v);
+  } catch (e) { toast('Nahi gaya: ' + (e.message || e), 7000); }
+  v._busy = false; busy(false);
 }
 async function retryPending() {
   if (!P.canSend(cfg) || !navigator.onLine) return;
-  for (const v of await store.visitAll()) if (!v.sent) { const full = await store.visitGet(v.id); await sendVisit(full); }
+  for (const v of await store.visitAll()) if (v.queued) { const full = await store.visitGet(v.id); await sendVisit(full); }
 }
 
 // ---------------- preview ----------------
 let cur = null;
 async function showPreview(v) {
-  cur = v; show('preview'); updatePreviewStatus(v); { const rb = $('#btnResend'); if (rb) rb.hidden = !P.canSend(cfg); const xb = $('#btnXlsx'); if (xb) xb.hidden = !v.xlsx; }
+  cur = v; show('preview'); updatePreviewStatus(v); showPreviewButtons(v);
   const box = $('#pages'); box.innerHTML = '<div class="hint">PDF khul rahi hai...</div>';
   try {
     pdfjsLib.GlobalWorkerOptions.workerSrc = window.__PDFW || 'lib/pdf.worker.min.js';
@@ -368,7 +378,20 @@ async function showPreview(v) {
     }
   } catch (e) { box.innerHTML = ''; box.append(h('div', { class: 'hint' }, 'PDF preview nahi khuli (' + e.message + '). Share dabakar dekh sakte ho.')); }
 }
-function updatePreviewStatus(v) { const s = $('#pvStatus'); if (s) { s.textContent = (v.sent ? '✅ Backoffice ko bhej di gayi' : P.canSend(cfg) ? '⏳ Abhi bheji nahi gayi' : '✅ PDF taiyaar - Share / Save dabao') + (S._aiErr ? '  |  ' + S._aiErr : ''); s.className = 'status ' + (v.sent ? 'ok' : 'pend'); } }
+function showPreviewButtons(v) {
+  const rb = $('#btnResend'), eb = $('#btnEdit'), xb = $('#btnXlsx');
+  if (rb) { rb.hidden = !P.canSend(cfg) || (v.sent && !v.dirty); rb.textContent = v.sent ? '🔄 Update submit karo' : '✅ Final Submit'; }
+  if (eb) eb.hidden = !(v.sent && v.data && !v.dirty);
+  if (xb) xb.hidden = !v.xlsx;
+}
+function editVisit(v) {
+  if (!v || !v.data) return toast('Is visit ka data phone par nahi hai - edit nahi ho sakta');
+  const cs = S.caseId !== v.id && (S.applicant || S.plotSize || S.remarks);
+  if (cs && !confirm('Abhi ka bhara hua draft hat jayega. Is visit ko edit karein?')) return;
+  S = { ...blank(), ...JSON.parse(JSON.stringify(v.data)), caseId: v.id }; saveDraft(); buildForm(); show('form');
+  toast('Badlav karke neeche "PDF banao" dabao, phir preview dekhkar "Update submit karo"', 7000);
+}
+function updatePreviewStatus(v) { const s = $('#pvStatus'); if (s) { s.textContent = (v.sent && v.dirty ? '✏️ Edit hua - abhi server par update nahi gaya' : v.sent ? '✅ Submit ho chuka hai' : P.canSend(cfg) ? '👀 Preview - abhi submit nahi hua' : '✅ PDF taiyaar - Share / Save dabao') + (S._aiErr ? '  |  ' + S._aiErr : ''); s.className = 'status ' + (v.sent && !v.dirty ? 'ok' : 'pend'); } }
 const sharePdf = (v) => P.share(v, toast);
 
 // ---------------- history / settings ----------------
@@ -378,7 +401,7 @@ async function showHistory() {
   if (!all.length) l.append(h('div', { class: 'hint' }, 'Abhi koi visit nahi.'));
   all.forEach((v) => l.append(h('div', { class: 'hrow' },
     h('div', { class: 'hmain', onclick: async () => showPreview(await store.visitGet(v.id)) }, h('b', {}, v.applicant || '(naam nahi)'), h('div', { class: 'hint' }, `${v.village || ''} ${v.bank ? '· ' + v.bank : ''} · ${v.date || ''}`)),
-    h('span', { class: 'status ' + (v.sent ? 'ok' : 'pend') }, v.sent ? '✅ Bheji' : '⏳ Baaki'),
+    h('span', { class: 'status ' + (v.sent && !v.dirty ? 'ok' : 'pend') }, v.sent && v.dirty ? '🔄 Update baaki' : v.sent ? '✅ Submit' : '⏳ Baaki'),
     h('button', { class: 'x', onclick: async () => { if (confirm('Delete karein?')) { await store.visitDel(v.id); showHistory(); } } }, '🗑'))));
 }
 function showSettings() {
@@ -427,6 +450,7 @@ async function init() {
   $('#btnShare').onclick = () => cur && sharePdf(cur);
   if ($('#btnXlsx')) $('#btnXlsx').onclick = () => cur && cur.xlsx && P.shareFile(cur.xlsxName, cur.xlsx, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', toast);
   $('#btnResend').onclick = () => cur && sendVisit(cur);
+  if ($('#btnEdit')) $('#btnEdit').onclick = () => editVisit(cur);
   if ($('#btnMagic')) $('#btnMagic').onclick = async () => {
     if (!cfg.url || !cfg.secret) return toast('Pehle link aur secret Save karo');
     const link = location.href.split('#')[0] + '#cfg=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ url: cfg.url, secret: cfg.secret })))));
@@ -435,6 +459,7 @@ async function init() {
   $('#btnSaveCfg').onclick = () => saveSettings(false); $('#btnTest').onclick = () => saveSettings(true);
   const d = await store.kvGet('draft').catch(() => null);
   if (d) S = { ...blank(), ...d };
+  if (!S.caseId) S.caseId = newId();
   if (!S.visitBy && cfg.visitBy) S.visitBy = cfg.visitBy;
   buildForm(); show('form');
   window.addEventListener('online', retryPending); setTimeout(retryPending, 2500);

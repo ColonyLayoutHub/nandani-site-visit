@@ -10,3 +10,4 @@ async function post(url, body, ms = 120000) {
 export const ping = (cfg) => post(cfg.url, { action: 'ping', secret: cfg.secret }, 20000);
 export const submitVisit = (cfg, p) => post(cfg.url, { action: 'submit', secret: cfg.secret, ...p });
 export const aiSketch = (cfg, p) => post(cfg.url, { action: 'sketch', secret: cfg.secret, ...p }, 120000);
+export const updateVisit = (cfg, p) => post(cfg.url, { action: 'update', secret: cfg.secret, ...p });

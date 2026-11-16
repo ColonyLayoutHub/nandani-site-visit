@@ -38,7 +38,7 @@ function load(){$('msg').textContent='Load ho raha hai...';api({action:'list'}).
 function draw(){var q=$('q').value.toLowerCase(),tb=$('tb');tb.innerHTML='';var n=0;
  rows.forEach(function(r){var t=(r.applicant+' '+r.village+' '+r.bank+' '+r.visitBy).toLowerCase();if(q&&t.indexOf(q)<0)return;n++;
   var tr=document.createElement('tr');
-  [String(r.date||r.time).slice(0,10),r.applicant,r.village,r.bank,r.visitBy].forEach(function(x){var td=document.createElement('td');td.textContent=x==null?'':x;tr.appendChild(td)});
+  [String(r.date||r.time).slice(0,10),r.applicant+(r.edits?'  ✏️ edit x'+r.edits:''),r.village,r.bank,r.visitBy].forEach(function(x){var td=document.createElement('td');td.textContent=x==null?'':x;tr.appendChild(td)});
   var td=document.createElement('td');
   if(r.pdfId){var b=document.createElement('button');b.textContent='PDF';b.onclick=function(){get(r.pdfId,b)};td.appendChild(b);td.append(' ')}
   if(r.xlsxId){var c=document.createElement('button');c.className='alt';c.textContent='Excel';c.onclick=function(){get(r.xlsxId,c)};td.appendChild(c)}

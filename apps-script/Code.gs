@@ -20,6 +20,7 @@ function doPost(e) {
     if (!secret || b.secret !== secret) return out_({ ok: false, error: 'Secret key galat hai' });
     if (b.action === 'ping') return out_({ ok: true });
     if (b.action === 'submit') return out_(submit_(b));
+    if (b.action === 'update') return out_(update_(b));
     if (b.action === 'sketch') return out_(sketch_(b));
     if (b.action === 'list') return out_(list_(b));
     if (b.action === 'file') return out_(file_(b));
@@ -34,29 +35,81 @@ function folder_() {
   return it.hasNext() ? it.next() : DriveApp.createFolder('Site Visits');
 }
 
+// Log sheet columns: Time, Applicant, Village, Bank, Date, Visited by, Lat, Lon, PDF url, PDF id, Excel id, CaseId, Data(JSON), Updated, Edits, Key
+var HEAD_ = ['Time', 'Applicant', 'Village', 'Bank', 'Date', 'Visited by', 'Lat', 'Lon', 'PDF url', 'PDF id', 'Excel id', 'CaseId', 'Data', 'Updated', 'Edits', 'Key'];
+function logSheet_() {
+  var id = props_().getProperty('LOG_SHEET_ID'), ss;
+  if (id) ss = SpreadsheetApp.openById(id);
+  else { ss = SpreadsheetApp.create('Site Visit Log'); props_().setProperty('LOG_SHEET_ID', ss.getId()); }
+  var sh = ss.getSheets()[0];
+  if (sh.getLastColumn() < HEAD_.length || sh.getRange(1, 1).getValue() !== 'Time') sh.getRange(1, 1, 1, HEAD_.length).setValues([HEAD_]);
+  return sh;
+}
+function keyOf_(m) { return [m.applicant, m.bank, m.date, m.applNo].map(function (x) { return String(x || '').trim().toLowerCase(); }).join('|'); }
+function pdfBlob_(b) { return Utilities.newBlob(Utilities.base64Decode(b.pdf), 'application/pdf', b.filename || 'visit.pdf'); }
+function xlsxBlob_(b) { return b.xlsx ? Utilities.newBlob(Utilities.base64Decode(b.xlsx), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', b.xlsxName || 'report.xlsx') : null; }
+function findRow_(sh, caseId) {
+  var n = sh.getLastRow(); if (n < 2) return 0;
+  var v = sh.getRange(2, 12, n - 1, 1).getValues();
+  for (var i = 0; i < v.length; i++) if (String(v[i][0]) === String(caseId)) return i + 2;
+  return 0;
+}
+
+// Pehli baar submit: files Drive mein, sheet mein entry. Koi mail nahi.
 function submit_(b) {
-  var blob = Utilities.newBlob(Utilities.base64Decode(b.pdf), 'application/pdf', b.filename || 'visit.pdf');
-  var file = folder_().createFile(blob);
-  var xfile = null;
-  if (b.xlsx) xfile = folder_().createFile(Utilities.newBlob(Utilities.base64Decode(b.xlsx), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', b.xlsxName || 'report.xlsx'));
-  var m = b.meta || {};
-  var to = props_().getProperty('BACKOFFICE_EMAIL');
-  if (to) {
-    MailApp.sendEmail({
+  if (!b.caseId) return { ok: false, error: 'caseId nahi mila (app update karo)' };
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var sh = logSheet_(), m = b.meta || {};
+    var row = findRow_(sh, b.caseId);
+    if (row) return { ok: false, code: 'EXISTS', error: 'Ye case pehle hi submit ho chuka hai - badlav ke liye History se Edit karo' };
+    var key = keyOf_(m), n = sh.getLastRow();
+    if (n >= 2) { var ks = sh.getRange(2, 16, n - 1, 1).getValues(); for (var i = 0; i < ks.length; i++) if (ks[i][0] && ks[i][0] === key) return { ok: false, code: 'DUP', error: 'Is applicant ka isi date ka case pehle se submit hai - badlav ke liye us visit ko History se Edit karo' }; }
+    var file = folder_().createFile(pdfBlob_(b)), xb = xlsxBlob_(b), xfile = xb ? folder_().createFile(xb) : null;
+    sh.appendRow([new Date(), m.applicant, m.villageOrGali || m.village, m.bank, m.date, m.visitBy, m.lat, m.lon, file.getUrl(), file.getId(), xfile ? xfile.getId() : '', b.caseId, JSON.stringify(b.data || {}).slice(0, 49000), '', 0, key]);
+    return { ok: true, url: file.getUrl() };
+  } finally { lock.releaseLock(); }
+}
+
+function flat_(o, pre, out) {
+  out = out || {};
+  if (o && typeof o === 'object') { for (var k in o) { if (k.charAt(0) === '_') continue; flat_(o[k], pre ? pre + '.' + k : k, out); } }
+  else out[pre] = (o === undefined || o === null) ? '' : String(o);
+  return out;
+}
+function diff_(oldD, newD) {
+  var a = flat_(oldD, '', {}), c = flat_(newD, '', {}), keys = {}, out = [], k;
+  for (k in a) keys[k] = 1; for (k in c) keys[k] = 1;
+  for (k in keys) { if (k === 'caseId' || k === 'aiSketch') continue; var x = a[k] || '', y = c[k] || ''; if (x !== y) out.push('- ' + k + ':  pehle = "' + x.slice(0, 200) + '"  ->  ab = "' + y.slice(0, 200) + '"'); }
+  return out;
+}
+
+// Edit: files replace, sheet update, aur mail (pehle kya tha / kya badla)
+function update_(b) {
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var sh = logSheet_(), row = findRow_(sh, b.caseId), m = b.meta || {};
+    if (!row) return { ok: false, error: 'Ye case server par nahi mila' };
+    var r = sh.getRange(row, 1, 1, HEAD_.length).getValues()[0];
+    var oldD = {}; try { oldD = JSON.parse(r[12] || '{}'); } catch (e) { oldD = {}; }
+    var ch = diff_(oldD, b.data || {});
+    try { if (r[9]) DriveApp.getFileById(r[9]).setTrashed(true); } catch (e1) { }
+    try { if (r[10]) DriveApp.getFileById(r[10]).setTrashed(true); } catch (e2) { }
+    var file = folder_().createFile(pdfBlob_(b)), xb = xlsxBlob_(b), xfile = xb ? folder_().createFile(xb) : null;
+    var edits = (Number(r[14]) || 0) + 1, now = new Date(), key = keyOf_(m);
+    sh.getRange(row, 2, 1, 7).setValues([[m.applicant, m.villageOrGali || m.village, m.bank, m.date, m.visitBy || r[5], m.lat, m.lon]]);
+    sh.getRange(row, 9, 1, 3).setValues([[file.getUrl(), file.getId(), xfile ? xfile.getId() : '']]);
+    sh.getRange(row, 13, 1, 4).setValues([[JSON.stringify(b.data || {}).slice(0, 49000), now, edits, key]]);
+    var to = props_().getProperty('BACKOFFICE_EMAIL');
+    if (to) MailApp.sendEmail({
       to: to,
-      subject: 'Site Visit: ' + (m.applicant || '') + ' - ' + (m.village || '') + ' (' + (m.bank || '') + ')',
-      body: 'Naya site visit format aaya hai.\n\nApplicant: ' + (m.applicant || '') + '\nGaon/Jagah: ' + (m.village || '') +
-        '\nBank: ' + (m.bank || '') + '\nDate: ' + (m.date || '') + '\nVisited by: ' + (m.visitBy || '') +
-        (m.lat ? '\nLocation: https://www.google.com/maps?q=' + m.lat + ',' + m.lon : '') + '\n\nDrive: ' + file.getUrl(),
-      attachments: xfile ? [blob, xfile.getBlob()] : [blob]
+      subject: 'Site Visit EDIT #' + edits + ': ' + (m.applicant || '') + ' - ' + (m.villageOrGali || m.village || '') + ' (' + (m.bank || '') + ')',
+      body: 'Is site visit mein badlav kiya gaya hai.\n\nApplicant: ' + (m.applicant || '') + '\nBank: ' + (m.bank || '') + '\nEdit kisne kiya: ' + (m.visitBy || '') +
+        '\nKab: ' + Utilities.formatDate(now, 'Asia/Kolkata', 'dd-MM-yyyy HH:mm') + '\nEdit number: ' + edits +
+        '\n\nKYA BADLA (pehle -> ab):\n' + (ch.length ? ch.join('\n') : '(koi form field nahi badli - sirf PDF/Excel dobara bani)') + '\n\nNayi PDF: ' + file.getUrl()
     });
-  }
-  try {   // simple log sheet
-    var ss = props_().getProperty('LOG_SHEET_ID') ? SpreadsheetApp.openById(props_().getProperty('LOG_SHEET_ID')) : null;
-    if (!ss) { ss = SpreadsheetApp.create('Site Visit Log'); props_().setProperty('LOG_SHEET_ID', ss.getId()); ss.getSheets()[0].appendRow(['Time', 'Applicant', 'Village', 'Bank', 'Date', 'Visited by', 'Lat', 'Lon', 'PDF url', 'PDF id', 'Excel id']); }
-    ss.getSheets()[0].appendRow([new Date(), m.applicant, m.village, m.bank, m.date, m.visitBy, m.lat, m.lon, file.getUrl(), file.getId(), xfile ? xfile.getId() : '']);
-  } catch (e2) { /* log is optional */ }
-  return { ok: true, url: file.getUrl() };
+    return { ok: true, url: file.getUrl(), changes: ch.length };
+  } finally { lock.releaseLock(); }
 }
 
 var PROMPT_ = 'You read a hand-drawn site sketch of a property (photo of a paper) made by a property valuer in India and return a clean machine-readable plan.\n' +
@@ -94,13 +147,11 @@ function sketch_(b) {
 }
 
 // ---- back office page: list of visits and file download ----
-function sheet_() { var id = props_().getProperty('LOG_SHEET_ID'); return id ? SpreadsheetApp.openById(id).getSheets()[0] : null; }
 function list_(b) {
-  var sh = sheet_(); if (!sh) return { ok: true, rows: [] };
-  var v = sh.getDataRange().getValues(), rows = [];
+  var sh = logSheet_(); var v = sh.getDataRange().getValues(), rows = [];
   for (var i = v.length - 1; i >= 1 && rows.length < 300; i--) {
     var r = v[i];
-    rows.push({ time: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), applicant: r[1], village: r[2], bank: r[3], date: String(r[4]), visitBy: r[5], lat: r[6], lon: r[7], pdfId: r[9] || '', xlsxId: r[10] || '' });
+    rows.push({ time: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), applicant: r[1], village: r[2], bank: r[3], date: String(r[4]), visitBy: r[5], lat: r[6], lon: r[7], pdfId: r[9] || '', xlsxId: r[10] || '', caseId: r[11] || '', edits: Number(r[14]) || 0, updated: r[13] instanceof Date ? r[13].toISOString() : '' });
   }
   return { ok: true, rows: rows };
 }
