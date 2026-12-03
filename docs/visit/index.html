@@ -159,7 +159,8 @@ async function reverse(g) {   // fill village / tehsil / district from location 
 function inp(k, l, t, req, dep) {
   const v = S.draft[k] != null ? S.draft[k] : (k === "visitType" ? "Fresh" : "");
   let x;
-  if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value=""></option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
+  if (k === "bank") x = '<input data-k="bank" list="bankList" placeholder="List se chunein ya type karein" value="' + esc(v) + '"><datalist id="bankList">' + BANKS.filter(b => b !== "Other").map(b => '<option value="' + esc(b) + '">').join("") + '</datalist>';
+  else if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value=""></option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
   else if (t === "area") x = '<textarea data-k="' + k + '">' + esc(v) + '</textarea>';
   else x = '<input data-k="' + k + '" type="' + (t === "num" ? "number" : t === "tel" ? "tel" : "text") + '"' + (t === "num" ? ' inputmode="decimal" step="any"' : '') + (t === "tel" ? ' inputmode="numeric" maxlength="10"' : '') + ' value="' + esc(v) + '">';
   return '<div class="f' + (t === "area" ? " w" : "") + '"' + (dep ? ' data-dep="' + dep + '"' : '') + '><label>' + esc(l) + (req ? " <i>*</i>" : "") + '</label>' + x + '</div>';
