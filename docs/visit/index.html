@@ -134,18 +134,33 @@ function render() {
 }
 
 /* ======= geo ======= */
-function getGeo() {
+async function getGeo(fromClick) {
   S.geoErr = ""; paintGeo("Location le rahe hain…");
   if (!navigator.geolocation) { S.geoErr = "Is phone mein GPS nahi"; paintGeo(); return; }
-  navigator.geolocation.getCurrentPosition(p => {
+  try { const st = await navigator.permissions.query({ name: "geolocation" }); if (st.state === "denied") { S.geoErr = "Location permission band hai"; paintGeo(); if (fromClick) helpBox("denied"); return; } } catch (e) { }
+  navigator.geolocation.getCurrentPosition(p => {   // permission "ask" hai to Chrome yahin Allow ka popup dikhata hai
     S.geo = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy), t: Date.now() };
-    paintGeo(); reverse(S.geo);
-  }, e => { S.geoErr = e.code === 1 ? "Location permission band hai — Chrome settings mein Allow karein" : "GPS nahi mila — khule mein jaakar dobara dabayein"; paintGeo(); }, { enableHighAccuracy: true, timeout: 25000, maximumAge: 15000 });
+    paintGeo(); reverse(S.geo); closeHelp();
+  }, e => {
+    S.geoErr = e.code === 1 ? "Location permission band hai" : "Location nahi mili — phone ki Location (GPS) on karein";
+    paintGeo(); if (fromClick || e.code !== 1) helpBox(e.code === 1 ? "denied" : "off");
+  }, { enableHighAccuracy: true, timeout: 25000, maximumAge: 15000 });
+}
+function closeHelp() { const m = $("#help"); if (m) m.remove(); }
+function helpBox(kind) {
+  closeHelp();
+  const body = kind === "denied"
+    ? '<b>Chrome mein location block hai.</b><ol style="padding-left:18px;margin:8px 0"><li>Upar address bar mein website naam ke left wale <b>🔒 / ⓘ / ⚙ icon</b> par tap karein</li><li><b>Permissions → Location → Allow</b> chunein</li><li>Neeche <b>Reload</b> dabayein</li></ol><div class="mute">Agar wahan option na mile: Chrome ⋮ → Settings → Site settings → Location → is site ko Allow karein.</div>'
+    : '<b>Phone ki Location (GPS) band hai ya signal nahi mil raha.</b><ol style="padding-left:18px;margin:8px 0"><li>Phone ki notification bar neeche kheenchein aur <b>Location</b> on karein</li><li>Chrome ko bhi location allowed ho (Phone Settings → Apps → Chrome → Permissions → Location → Allow)</li><li>Khule mein aakar <b>Try again</b> dabayein</li></ol>';
+  document.body.insertAdjacentHTML("beforeend", '<div id="help" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2500;display:flex;align-items:flex-end;justify-content:center"><div class="card" style="max-width:520px;width:100%;margin:0;border-radius:14px 14px 0 0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))"><h2>📍 Location on karein</h2>' + body + '<div class="row" style="margin-top:12px"><button class="btn gh" id="hClose">Baad mein</button><span class="sp"></span>' + (kind === "denied" ? '<button class="btn o" id="hReload">↻ Reload</button>' : '<button class="btn o" id="hRetry">📍 Try again</button>') + '</div></div></div>');
+  $("#hClose").onclick = closeHelp;
+  if ($("#hReload")) $("#hReload").onclick = () => location.reload();
+  if ($("#hRetry")) $("#hRetry").onclick = () => { closeHelp(); getGeo(true); };
 }
 function paintGeo(msg) {
   const el = $("#geo"); if (!el) return; const g = S.geo;
   el.innerHTML = '<div class="d">' + (g ? '<b class="ok">📍 ' + g.lat + ', ' + g.lng + '</b><br>Accuracy ±' + g.acc + ' m · ' + new Date(g.t).toLocaleTimeString("en-IN") + ' · <a target="_blank" href="' + gmap(g) + '">Google Map</a>' + (g.acc > 50 ? '<br><span class="bad">Accuracy kam hai — 10 sec ruk kar dobara lein</span>' : '') : (msg ? esc(msg) : '<span class="bad">' + esc(S.geoErr || "Location nahi li") + '</span>')) + '</div><button class="btn o" id="geoBtn">' + (g ? "↻ Again" : "📍 Get location") + '</button>';
-  $("#geoBtn").onclick = getGeo;
+  $("#geoBtn").onclick = () => getGeo(true);
 }
 async function reverse(g) {   // fill village / tehsil / district from location (OpenStreetMap), only empty fields
   try {
