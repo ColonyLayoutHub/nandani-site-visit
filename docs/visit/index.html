@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b2a4a">
+<title>Nandani Site Visit</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--navy:#1b2a4a;--navy2:#2a3d66;--green:#2e7d32;--orange:#e8772e;--bg:#f4f6fa;--line:#e1e6ef;--mute:#6b7690;--red:#c62828;--blue:#0b3fb3}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:#1d2433;font:15px/1.4 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:1000;padding-top:env(safe-area-inset-top)}
+.hb{display:flex;align-items:center;padding:10px 14px;max-width:900px;margin:0 auto}
+.hb b{font-size:16px;letter-spacing:.4px}.hb small{display:block;color:#f3b27f;font-size:11px}
+nav{display:flex;max-width:900px;margin:0 auto;overflow-x:auto}
+nav a{flex:1;text-align:center;color:#c9d3ea;text-decoration:none;padding:10px 8px;border-bottom:3px solid transparent;font-weight:600;white-space:nowrap}
+nav a.on{color:#fff;border-bottom-color:var(--orange)}
+main{max-width:900px;margin:0 auto;padding:12px 10px 100px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+h2{font-size:14px;margin:0 0 10px;color:var(--navy2);text-transform:uppercase;letter-spacing:.4px}
+.g{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}.f.w{grid-column:1/-1}
+.f label{font-size:12px;color:var(--mute);font-weight:600}
+.f label i{color:var(--red);font-style:normal}
+.f input,.f select,.f textarea{border:1px solid #cfd6e4;border-radius:8px;padding:10px;background:#fff;width:100%;min-height:44px}
+.f textarea{min-height:76px}
+.btn{border:0;border-radius:9px;padding:11px 14px;font-weight:700;cursor:pointer;background:var(--navy);color:#fff;min-height:44px}
+.btn.g2{background:var(--green)}.btn.o{background:var(--orange)}.btn.gh{background:#fff;color:var(--navy);border:1px solid #cfd6e4}
+.btn.big{width:100%;font-size:17px;padding:15px}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{flex:1}
+.geo{display:flex;gap:10px;align-items:center}
+.geo .d{flex:1;font-size:13px}.geo .d b{font-size:15px}
+.ok{color:var(--green)}.bad{color:var(--red)}.mute{color:var(--mute);font-size:12px}
+.chk{display:flex;gap:8px;align-items:center;padding:4px 0}.chk input{width:20px;height:20px}
+.fl{width:100%;border-collapse:collapse}.fl th,.fl td{border:1px solid var(--line);padding:3px;font-size:12px}
+.fl th{background:#f3f5fa;text-align:left}.fl input{width:100%;border:0;padding:7px 4px;min-width:64px;background:transparent}
+.tw{overflow-x:auto}
+#map{height:calc(100vh - 210px);min-height:360px;border-radius:12px;border:1px solid var(--line)}
+.item{display:flex;gap:10px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.item:last-child{border:0}
+.item .t{font-weight:700}.tag{font-size:11px;padding:2px 7px;border-radius:5px;background:#eef1f7;color:var(--navy2);font-weight:600}
+.tag.p{background:#fff1e3;color:#a64b00}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:11px 16px;border-radius:9px;display:none;z-index:3000;max-width:92vw}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));z-index:900}
+.bar .in{max-width:900px;margin:0 auto;display:flex;gap:8px}
+/* report view */
+.rep{background:#fff;color:#111;width:794px;max-width:100%;margin:0 auto;padding:22px 26px;font-size:12px;border:1px solid var(--line)}
+.rep .lh{display:flex;gap:12px;align-items:center;border-bottom:3px solid var(--navy);padding-bottom:6px}
+.rep .lg{width:48px;height:48px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;border:3px solid var(--orange)}
+.rep h1{margin:0;font-size:20px;color:var(--navy);letter-spacing:1px}.rep .tg{color:var(--green);font-weight:700;font-size:11px}
+.rep .ti{text-align:center;font-weight:800;margin:10px 0 6px;color:var(--navy);font-size:14px}
+.rep .s{background:var(--navy);color:#fff;font-weight:700;padding:3px 8px;margin-top:8px;font-size:11.5px}
+.rep table{width:100%;border-collapse:collapse}.rep td,.rep th{border:1px solid #b9c2d3;padding:4px 6px;font-size:11.5px;vertical-align:top}
+.rep th{background:#eef1f7;text-align:left}.rep td.k{width:24%;font-weight:600;background:#fafbfd}
+.rep .v{color:var(--blue);font-weight:600}
+.rep .risk{color:var(--red);font-weight:700}
+.rep .ft{display:flex;justify-content:space-between;margin-top:16px;font-size:11px}
+@media(max-width:520px){.g{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><div class="hb"><div><b>NANDANI SITE VISIT</b><small>Geo-tag · Map · PDF</small></div><span class="sp"></span><span id="net" class="mute" style="color:#c9d3ea"></span></div><nav id="nav"></nav></header>
+<main id="app"></main>
+<div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+"use strict";
+/* ======= built-in server (paste your Apps Script /exec URL + team key here, or set in Settings) ======= */
+const DEFAULT_SERVER = "";
+const DEFAULT_KEY = "nandani-2026";
+const BANKS = ["InCred / Cred","SRG / Sitara","Namdev Finvest","Ambit Finvest","Satin Housing Finance","Choice Finserv","Laxmi India Finance","Vastu Housing Finance","Ummeed Housing Finance","Muthoot FinCorp","Ugro Capital","Other"];
+
+/* ======= tiny helpers ======= */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
+function toast(m, ms) { const t = $("#toast"); t.textContent = m; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", ms || 3000); }
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+const fmtD = s => { if (!s) return ""; const d = new Date(String(s).length === 10 ? s + "T00:00:00" : s); return isNaN(d) ? s : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }); };
+const gmap = g => g && g.lat ? "https://www.google.com/maps?q=" + g.lat + "," + g.lng : "";
+function loadScript(src) { return new Promise((res, rej) => { if (document.querySelector('script[src="' + src + '"]')) return res(); const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load " + src)); document.head.appendChild(s); }); }
+function plotArea(s) { s = String(s || "").toLowerCase(); const m = s.match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)/); if (m) return +(+m[1] * +m[2]).toFixed(2); return 0; }
+const cfg = () => ({ url: LS.get("srv", DEFAULT_SERVER), key: LS.get("key", DEFAULT_KEY), by: LS.get("by", "") });
+
+/* ======= form definition (same as paper visit format) ======= */
+const OPT = {
+  relation: ["Self", "Wife", "Husband", "Father", "Mother", "Son", "Brother", "Tenant", "Neighbour", "Other"],
+  visitType: ["Fresh", "Tranche", "Re-visit"],
+  structure: ["RCC", "Load Bearing", "Steel", "Open plot"], use: ["Residential", "Commercial", "Mixed", "Industrial"],
+  locClass: ["Middle", "Low", "High"], locType: ["Residential", "Commercial"],
+  occ: ["Self", "Tenant", "Vacant / Locked", "Under construction", "Open plot"], floors: ["Open plot", "G", "G+1", "G+2", "G+3"],
+  slab: ["RCC", "Girder", "Tin", "Kawelu", "NA"], yn: ["Yes", "No"], road: ["CC Road", "Bitumen / Tar", "WBM / Murram", "Kachha", "No approach"]
+};
+const SECS = [
+  { t: "Applicant", f: [["applicant", "Applicant name", "", 1], ["so", "S/o / W/o"], ["mobile", "Mobile no.", "tel", 1], ["coApp", "Co-applicant"], ["bank", "Bank / Client", BANKS], ["leadId", "Lead ID"], ["visitType", "Visit type", OPT.visitType]] },
+  { t: "Person met", f: [["personMet", "Person met at site"], ["relation", "Relation", OPT.relation], ["personMobile", "Contact no.", "tel"]] },
+  { t: "Address at site", f: [["hn", "HN / Plot no."], ["wn", "Ward no."], ["gali", "Gali / Mohalla"], ["village", "Village / Colony"], ["teh", "Teh / Post"], ["dist", "District"], ["landmark", "Landmark"], ["wellConnected", "Well connected to"]] },
+  { t: "Type of property", f: [["structure", "Structure type", OPT.structure], ["use", "Use (Resi/Com/Mix/Ind)", OPT.use], ["locClass", "Mid / Low / High", OPT.locClass], ["locType", "Locality Resi / Comm", OPT.locType], ["occupied", "Occupied by", OPT.occ], ["tenure", "Tenure"], ["age", "Age of property (yrs)", "num"], ["floors", "No. of floors", OPT.floors], ["onFloor", "Located on floor"], ["slab", "Slab type", OPT.slab], ["toiletKitchen", "Toilet & kitchen avail.", OPT.yn], ["proposedWork", "Proposed work if any"], ["workStage", "Work stage"], ["exteriors", "Exteriors of property"]] },
+  { t: "Four boundaries as per site", f: [["bE", "East"], ["bW", "West"], ["bN", "North"], ["bS", "South"]] },
+  { t: "Plot", f: [["plotSize", "Plot size (e.g. 10x40)"], ["plotArea", "Plot area (sqft) — auto", "num"]], floors: true },
+  { t: "Locality", f: [["railway", "Railway station (km)", "num"], ["hospital", "Hospital (km)", "num"], ["busStand", "Bus stand (km)", "num"], ["roadType", "Type of road", OPT.road], ["roadWidth", "Road width (ft)", "num"], ["water", "Water conn.", OPT.yn], ["electricity", "Electricity", OPT.yn]] },
+  { t: "Risks", risk: [["nala", "Nala"], ["ht", "HT line"], ["grave", "Grave yard"], ["river", "River bank"], ["master", "As per master plan"], ["negative", "Negative area"]] },
+  { t: "Remarks & rates", f: [["remarks", "Remarks of visitor (Hindi chalega)", "area"], ["landRate", "Land rate in locality (₹/sqft)", "num"], ["unitValue", "House / unit value in locality (₹)", "num"], ["photosTaken", "Photos taken (kitchen, rooms, hall, toilets, cowshed/godown…)", "area"]] }
+];
+const FCOLS = ["Basement", "GF", "FF", "SF", "TF"];
+const FROWS = [["bua", "Built-up size"], ["struct", "Type of struct."], ["interior", "Interior"], ["comp", "Composition"], ["stage", "Stage of const."]];
+
+/* ======= state ======= */
+const S = { view: "new", geo: null, geoErr: "", list: LS.get("visits", []), current: null, map: null, layer: null, draft: LS.get("draft", {}) };
+
+/* ======= routing ======= */
+window.addEventListener("hashchange", route);
+function route() { const h = location.hash.slice(1); S.view = h.startsWith("v-") ? "view" : (["new", "map", "list", "set"].includes(h) ? h : "new"); render(); window.scrollTo(0, 0); }
+function render() {
+  const pend = S.list.filter(v => !v.server && !v.synced).length;
+  $("#nav").innerHTML = [["new", "➕ New visit"], ["map", "🗺 Map"], ["list", "📋 Visits" + (pend ? " (" + pend + " pending)" : "")], ["set", "⚙"]].map(t => '<a href="#' + t[0] + '" class="' + (S.view === t[0] ? "on" : "") + '">' + t[1] + '</a>').join("");
+  $("#net").textContent = navigator.onLine ? "" : "Offline";
+  const app = $("#app");
+  if (S.view === "new") { app.innerHTML = vNew(); bindNew(); if (!S.geo) getGeo(); }
+  if (S.view === "view") { const id = location.hash.slice(3); S.current = S.list.find(v => v.id === id); app.innerHTML = vView(S.current); }
+  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="kml">⬇ KML (Google My Maps)</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke visit dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
+  if (S.view === "list") { app.innerHTML = vList(); }
+  if (S.view === "set") { app.innerHTML = vSet(); }
+  $$(".bar").forEach(b => b.remove());
+  if (S.view === "new") document.body.insertAdjacentHTML("beforeend", '<div class="bar"><div class="in"><button class="btn gh" id="clr">Clear</button><button class="btn g2 big" id="sub" style="flex:1">✔ Submit &amp; make PDF</button></div></div>');
+  if (S.view === "view" && S.current) document.body.insertAdjacentHTML("beforeend", '<div class="bar"><div class="in"><button class="btn o big" id="pdf" style="flex:1">⬇ PDF</button><button class="btn big" id="share" style="flex:1">📤 Share PDF</button></div></div>');
+}
+
+/* ======= geo ======= */
+function getGeo() {
+  S.geoErr = ""; paintGeo("Location le rahe hain…");
+  if (!navigator.geolocation) { S.geoErr = "Is phone mein GPS nahi"; paintGeo(); return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    S.geo = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy), t: Date.now() };
+    paintGeo(); reverse(S.geo);
+  }, e => { S.geoErr = e.code === 1 ? "Location permission band hai — Chrome settings mein Allow karein" : "GPS nahi mila — khule mein jaakar dobara dabayein"; paintGeo(); }, { enableHighAccuracy: true, timeout: 25000, maximumAge: 15000 });
+}
+function paintGeo(msg) {
+  const el = $("#geo"); if (!el) return; const g = S.geo;
+  el.innerHTML = '<div class="d">' + (g ? '<b class="ok">📍 ' + g.lat + ', ' + g.lng + '</b><br>Accuracy ±' + g.acc + ' m · ' + new Date(g.t).toLocaleTimeString("en-IN") + ' · <a target="_blank" href="' + gmap(g) + '">Google Map</a>' + (g.acc > 50 ? '<br><span class="bad">Accuracy kam hai — 10 sec ruk kar dobara lein</span>' : '') : (msg ? esc(msg) : '<span class="bad">' + esc(S.geoErr || "Location nahi li") + '</span>')) + '</div><button class="btn o" id="geoBtn">' + (g ? "↻ Again" : "📍 Get location") + '</button>';
+  $("#geoBtn").onclick = getGeo;
+}
+async function reverse(g) {   // fill village / tehsil / district from location (OpenStreetMap), only empty fields
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=en&lat=" + g.lat + "&lon=" + g.lng);
+    const j = await r.json(); const a = j.address || {};
+    const fill = (k, v) => { const el = $('[data-k="' + k + '"]'); if (el && !el.value && v) { el.value = v; el.style.background = "#fffbe6"; } };
+    fill("village", a.village || a.suburb || a.neighbourhood || a.hamlet || a.town || a.city);
+    fill("teh", a.county || a.subdistrict || a.town || a.city_district);
+    fill("dist", (a.state_district || "").replace(/ District$/, ""));
+    saveDraft();
+  } catch (e) { }
+}
+
+/* ======= new visit form ======= */
+function inp(k, l, t, req) {
+  const v = S.draft[k] != null ? S.draft[k] : (k === "visitType" ? "Fresh" : "");
+  let x;
+  if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value=""></option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
+  else if (t === "area") x = '<textarea data-k="' + k + '">' + esc(v) + '</textarea>';
+  else x = '<input data-k="' + k + '" type="' + (t === "num" ? "number" : t === "tel" ? "tel" : "text") + '"' + (t === "num" ? ' inputmode="decimal" step="any"' : '') + (t === "tel" ? ' inputmode="numeric" maxlength="10"' : '') + (k === "plotArea" ? " readonly" : "") + ' value="' + esc(v) + '">';
+  return '<div class="f' + (t === "area" ? " w" : "") + '"><label>' + esc(l) + (req ? " <i>*</i>" : "") + '</label>' + x + '</div>';
+}
+function vNew() {
+  let h = '<div class="card"><h2>Geo-tag</h2><div class="geo" id="geo"></div></div>';
+  SECS.forEach(s => {
+    h += '<div class="card"><h2>' + esc(s.t) + '</h2>';
+    if (s.f) h += '<div class="g">' + s.f.map(f => inp(f[0], f[1], f[2], f[3])).join("") + '</div>';
+    if (s.floors) { const fl = S.draft.fl || {}; h += '<div class="tw" style="margin-top:10px"><table class="fl"><tr><th>Floor</th>' + FCOLS.map(c => '<th>' + c + '</th>').join("") + '</tr>' + FROWS.map(([rk, rl]) => '<tr><th>' + rl + '</th>' + FCOLS.map(c => '<td><input data-k="fl.' + c + '.' + rk + '" value="' + esc((fl[c] || {})[rk] || "") + '"></td>').join("") + '</tr>').join("") + '</table></div>'; }
+    if (s.risk) h += s.risk.map(([k, l]) => { const r = (S.draft.risk || {})[k] || {}; return '<div class="row" style="border-bottom:1px solid var(--line);padding:4px 0"><label class="chk" style="min-width:150px"><input type="checkbox" data-k="risk.' + k + '.y"' + (r.y ? " checked" : "") + '> ' + l + '</label><input data-k="risk.' + k + '.note" placeholder="distance / note" value="' + esc(r.note || "") + '" style="flex:1;border:1px solid #cfd6e4;border-radius:8px;padding:8px;min-width:120px"></div>'; }).join("");
+    h += '</div>';
+  });
+  h += '<div class="card"><div class="g">' + '<div class="f"><label>Visit done by <i>*</i></label><input data-k="visitBy" value="' + esc(S.draft.visitBy || cfg().by) + '"></div><div class="f"><label>Date</label><input data-k="visitDate" type="date" value="' + esc(S.draft.visitDate || today()) + '"></div></div></div>';
+  return h;
+}
+function collect() {
+  const o = {};
+  $$("#app [data-k]").forEach(el => { const v = el.type === "checkbox" ? el.checked : el.value.trim(); const p = el.dataset.k.split("."); let x = o; for (let i = 0; i < p.length - 1; i++) { x[p[i]] = x[p[i]] || {}; x = x[p[i]]; } x[p[p.length - 1]] = v; });
+  return o;
+}
+function saveDraft() { if (S.view !== "new") return; S.draft = collect(); LS.set("draft", S.draft); }
+function bindNew() {
+  paintGeo();
+  const app = $("#app");
+  app.oninput = e => { if (e.target.dataset.k === "plotSize") { const a = plotArea(e.target.value); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
+  app.onchange = () => saveDraft();
+  setTimeout(() => { $("#sub").onclick = submit; $("#clr").onclick = () => { if (!confirm("Form saaf karein?")) return; S.draft = {}; LS.set("draft", {}); S.geo = null; render(); }; });
+}
+async function submit() {
+  const d = collect();
+  const miss = [];
+  if (!S.geo) miss.push("location");
+  if (!d.applicant) miss.push("applicant name");
+  if (!/^\d{10}$/.test(d.mobile || "")) miss.push("10 digit mobile");
+  if (!d.visitBy) miss.push("visit done by");
+  if (miss.length) { toast("Bharna baaki: " + miss.join(", "), 4500); return; }
+  LS.set("by", d.visitBy);
+  const v = { ...d, id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), geo: S.geo, createdAt: Date.now(), plotArea: plotArea(d.plotSize) || d.plotArea || "" };
+  S.list.unshift(v); LS.set("visits", S.list.slice(0, 500));
+  S.draft = {}; LS.set("draft", {}); S.geo = null;
+  location.hash = "v-" + v.id;
+  const r = await push(v);
+  toast(r ? "Server par save ho gaya ✓" : "Internet/server nahi — phone mein save hai, baad mein apne aap jayega", 4500);
+}
+
+/* ======= server ======= */
+async function push(v) {
+  const c = cfg(); if (!c.url) return false;
+  try {
+    const res = await fetch(c.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "save", key: c.key, visit: v }) });
+    const j = await res.json(); if (!j.ok) { toast("Server: " + j.error, 5000); return false; }
+    const x = S.list.find(y => y.id === v.id); if (x) { x.synced = true; LS.set("visits", S.list); }
+    return true;
+  } catch (e) { return false; }
+}
+async function syncPending() { const p = S.list.filter(v => !v.server && !v.synced); let n = 0; for (const v of p) if (await push(v)) n++; if (n) { toast(n + " pending visit server par bheje ✓"); if (S.view !== "new") render(); } }
+async function fetchAll() {
+  const c = cfg(); if (!c.url) return;
+  try {
+    const r = await fetch(c.url + (c.url.includes("?") ? "&" : "?") + "action=list&key=" + encodeURIComponent(c.key)); const j = await r.json();
+    if (!j.ok) { toast("Server: " + j.error); return; }
+    const local = S.list.filter(v => !v.synced && !v.server); const ids = new Set(j.rows.map(v => v.id));
+    S.list = local.filter(v => !ids.has(v.id)).concat(j.rows.sort((a, b) => (b.createdAt || b.savedAt || 0) - (a.createdAt || a.savedAt || 0)));
+    LS.set("visits", S.list.slice(0, 2000));
+    if (S.view === "map") drawMarkers(); if (S.view === "list") render();
+  } catch (e) { }
+}
+window.addEventListener("online", () => { syncPending(); render(); });
+window.addEventListener("offline", render);
+
+/* ======= report view + PDF ======= */
+function vView(v) {
+  if (!v) return '<div class="card">Visit nahi mila. <a href="#list">List</a></div>';
+  const V = x => '<span class="v">' + esc(x == null || x === "" ? "—" : x) + '</span>';
+  const kv = rows => '<table>' + rows.map((r, i) => i % 2 ? "" : '<tr><td class="k">' + esc(r[0]) + '</td><td>' + V(r[1]) + '</td>' + (rows[i + 1] ? '<td class="k">' + esc(rows[i + 1][0]) + '</td><td>' + V(rows[i + 1][1]) + '</td>' : '<td></td><td></td>') + '</tr>').join("") + '</table>';
+  const sec = (t, b) => '<div class="blk"><div class="s">' + esc(t) + '</div>' + b + '</div>';
+  const get = (s) => s.f.map(([k, l]) => [l.replace(/ — auto| \(Hindi chalega\)|\(.*?…\)/g, "").trim(), v[k]]);
+  const g = v.geo || {}; const fl = v.fl || {}; const cols = FCOLS.filter(c => Object.values(fl[c] || {}).some(Boolean));
+  const risks = (SECS.find(s => s.risk).risk).filter(([k]) => ((v.risk || {})[k] || {}).y).map(([k, l]) => l + (v.risk[k].note ? " (" + v.risk[k].note + ")" : ""));
+  let h = '<div class="row" style="margin-bottom:8px"><a class="btn gh" href="#list" style="text-decoration:none">← Visits</a><span class="sp"></span>' + (v.server || v.synced ? '<span class="tag">✓ Server</span>' : '<span class="tag p">Phone only — pending</span>') + '</div><div style="overflow-x:auto"><div class="rep" id="rep">';
+  h += '<div class="blk"><div class="lh"><div class="lg">NA</div><div><h1>NANDANI ASSOCIATES</h1><div class="tg">Property Valuer, Planner &amp; Designer</div></div></div><div class="ti">SITE VISIT FORMAT</div>' +
+    '<table><tr><td class="k">Visit ID</td><td>' + V(v.id) + '</td><td class="k">Date of visit</td><td>' + V(fmtD(v.visitDate)) + '</td></tr><tr><td class="k">Geo-tag</td><td colspan="3">' + V(g.lat ? g.lat + ", " + g.lng + "  (±" + g.acc + " m, " + new Date(g.t).toLocaleString("en-IN") + ")" : "") + '<br><span style="font-size:10px">' + esc(gmap(g)) + '</span></td></tr></table></div>';
+  SECS.forEach(s => {
+    if (s.risk) { h += sec(s.t, '<table><tr><td>' + (risks.length ? '<span class="risk">⚠ ' + esc(risks.join(", ")) + '</span>' : V("None marked")) + '</td></tr></table>'); return; }
+    let b = kv(get(s));
+    if (s.floors) b += cols.length ? '<table style="margin-top:4px"><tr><th>Floor</th>' + cols.map(c => '<th>' + c + '</th>').join("") + '</tr>' + FROWS.map(([rk, rl]) => '<tr><td class="k">' + rl + '</td>' + cols.map(c => '<td>' + V((fl[c] || {})[rk]) + '</td>').join("") + '</tr>').join("") + '</table>' : '<table style="margin-top:4px"><tr><td>Built-up: ' + V("Not applicable / not filled") + '</td></tr></table>';
+    h += sec(s.t, b);
+  });
+  h += '<div class="blk"><div class="ft"><div>Visit done by: ' + V(v.visitBy) + '</div><div>Bank: ' + V(v.bank) + '</div><div>Visit type: ' + V(v.visitType) + '</div></div></div></div></div>';
+  setTimeout(() => { const p = $("#pdf"), s = $("#share"); if (p) p.onclick = () => makePdf(v, false); if (s) s.onclick = () => makePdf(v, true); });
+  return h;
+}
+const pdfName = v => ((v.applicant || "Visit") + " " + (v.leadId ? "(" + v.leadId + ")" : fmtD(v.visitDate))).replace(/[^\p{L}\p{N} ()._-]/gu, "").trim() + ".pdf";
+async function makePdf(v, share) {
+  const b1 = $("#pdf"), b2 = $("#share"); b1.disabled = b2.disabled = true; toast("PDF ban rahi hai…", 8000);
+  try {
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    const hold = document.createElement("div"); hold.style.cssText = "position:fixed;left:-9999px;top:0;width:794px"; hold.appendChild($("#rep").cloneNode(true)); document.body.appendChild(hold);
+    const el = hold.firstChild; el.style.width = "794px"; el.style.maxWidth = "none"; el.style.border = "0";
+    const top0 = el.getBoundingClientRect().top, H = el.scrollHeight, pageH = Math.floor(794 * 297 / 210) - 30;
+    const ends = [...el.querySelectorAll(".blk, tr")].map(b => b.getBoundingClientRect().bottom - top0);
+    const br = [0]; let st = 0; while (H - st > pageH) { const c = ends.filter(e => e > st + 60 && e <= st + pageH); const b = c.length ? Math.max(...c) : st + pageH; br.push(b); st = b; } br.push(H);
+    const cv = await html2canvas(el, { scale: 2, backgroundColor: "#fff", width: 794, windowWidth: 794 }); hold.remove();
+    const sc = cv.width / 794, { jsPDF } = window.jspdf, pdf = new jsPDF({ unit: "pt", format: "a4" }), W = pdf.internal.pageSize.getWidth();
+    for (let i = 0; i < br.length - 1; i++) { const y0 = Math.round(br[i] * sc), y1 = Math.round(br[i + 1] * sc), pc = document.createElement("canvas"); pc.width = cv.width; pc.height = Math.max(1, y1 - y0); const g = pc.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, pc.width, pc.height); g.drawImage(cv, 0, y0, cv.width, y1 - y0, 0, 0, cv.width, y1 - y0); if (i) pdf.addPage(); pdf.addImage(pc.toDataURL("image/jpeg", .9), "JPEG", 0, 14, W, (y1 - y0) / sc * W / 794); }
+    const blob = pdf.output("blob"), name = pdfName(v), file = new File([blob], name, { type: "application/pdf" });
+    if (share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); }
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); if (share) toast("Share yahan support nahi — PDF download ho gayi"); else toast("PDF download ho gayi ✓"); }
+  } catch (e) { if (e && e.name !== "AbortError") toast("PDF error: " + (e.message || e), 5000); }
+  finally { b1.disabled = b2.disabled = false; }
+}
+
+/* ======= list ======= */
+function vList() {
+  const q = (S.q || "").toLowerCase(); const L = S.list.filter(v => !q || [v.applicant, v.mobile, v.village, v.teh, v.dist, v.bank, v.leadId, v.visitBy].join(" ").toLowerCase().includes(q));
+  setTimeout(() => { const s = $("#q"); if (s) s.oninput = () => { S.q = s.value; const p = s.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p, p); }; const r = $("#rf"); if (r) r.onclick = async () => { await syncPending(); await fetchAll(); toast("Refresh ho gaya"); render(); }; });
+  return '<div class="card"><div class="row"><input id="q" placeholder="Naam, mobile, gaon…" value="' + esc(S.q || "") + '" style="flex:1;border:1px solid #cfd6e4;border-radius:8px;padding:10px;min-height:44px"><button class="btn gh" id="rf">↻</button></div></div><div class="card">' +
+    (L.map(v => '<div class="item" onclick="location.hash=\'v-' + esc(v.id) + '\'"><div class="sp"><div class="t">' + esc(v.applicant) + ' <span class="mute">' + esc(v.mobile) + '</span></div><div class="mute">' + esc([v.village, v.teh, v.bank].filter(Boolean).join(" · ")) + ' · ' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '</div></div>' + (v.server || v.synced ? '' : '<span class="tag p">pending</span>') + '</div>').join("") || '<div class="mute">Abhi koi visit nahi.</div>') + '</div>';
+}
+
+/* ======= map ======= */
+function drawMap() {
+  if (!window.L) { $("#map").innerHTML = '<div style="padding:20px">Map load nahi hua — internet check karein.</div>'; return; }
+  S.map = L.map("map").setView([24.07, 75.07], 9);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(S.map);
+  S.layer = L.layerGroup().addTo(S.map);
+  $("#mf").onchange = drawMarkers; $("#kml").onclick = kml;
+  drawMarkers(); fetchAll();
+}
+function filtered() { const f = ($("#mf") || {}).value || "all", now = Date.now(); return S.list.filter(v => v.geo && v.geo.lat && (f === "all" || (f === "today" ? v.visitDate === today() : now - new Date(v.visitDate || v.createdAt).getTime() <= +f * 864e5))); }
+function drawMarkers() {
+  if (!S.map) return; S.layer.clearLayers(); const L2 = filtered(); const pts = [];
+  L2.forEach(v => { const c = v.server || v.synced ? "#1b2a4a" : "#e8772e"; pts.push([v.geo.lat, v.geo.lng]);
+    const div = document.createElement("div"); div.innerHTML = '<b>' + esc(v.applicant) + '</b><br>' + esc(v.mobile) + '<br>' + esc([v.village, v.teh].filter(Boolean).join(", ")) + '<br>' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '<br><a href="#v-' + esc(v.id) + '">View / PDF</a> · <a target="_blank" href="' + gmap(v.geo) + '">Google Maps</a>';
+    L.circleMarker([v.geo.lat, v.geo.lng], { radius: 8, color: "#fff", weight: 2, fillColor: c, fillOpacity: .95 }).bindPopup(div).addTo(S.layer); });
+  if (pts.length) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
+}
+function kml() {
+  const L2 = filtered(); if (!L2.length) { toast("Koi visit nahi"); return; }
+  const x = s => String(s || "").replace(/[<>&]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]));
+  const k = '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Nandani Visits</name>' + L2.map(v => '<Placemark><name>' + x(v.applicant) + '</name><description>' + x([v.mobile, v.village, v.teh, v.bank, v.visitDate, v.visitBy].filter(Boolean).join(" | ")) + '</description><Point><coordinates>' + v.geo.lng + ',' + v.geo.lat + ',0</coordinates></Point></Placemark>').join("") + '</Document></kml>';
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([k], { type: "application/vnd.google-earth.kml+xml" })); a.download = "Nandani Visits.kml"; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000);
+  toast("Google My Maps → Create map → Import → ye KML file", 5000);
+}
+
+/* ======= settings ======= */
+function vSet() {
+  const c = cfg();
+  setTimeout(() => { $("#ss").onclick = async () => { LS.set("srv", $("#su").value.trim()); LS.set("key", $("#sk").value.trim()); LS.set("by", $("#sb").value.trim()); toast("Saved — test kar rahe hain…"); try { const r = await fetch($("#su").value.trim() + "?key=" + encodeURIComponent($("#sk").value.trim())); const j = await r.json(); toast(j.ok ? "Server OK ✓" : "Server: " + j.error, 5000); if (j.ok) syncPending(); } catch (e) { toast("Server se connect nahi hua — URL check karein", 5000); } }; });
+  return '<div class="card"><h2>Settings (is phone ke liye)</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Server URL (Apps Script /exec)</label><input id="su" value="' + esc(c.url) + '" placeholder="https://script.google.com/macros/s/…/exec"></div><div class="f"><label>Team key</label><input id="sk" value="' + esc(c.key) + '"></div><div class="f"><label>Mera naam (Visit done by)</label><input id="sb" value="' + esc(c.by) + '"></div><button class="btn g2 big" id="ss">Save &amp; test</button></div></div>' +
+    '<div class="card mute">Phone mein abhi ' + S.list.length + ' visit, ' + S.list.filter(v => !v.server && !v.synced).length + ' pending. Location ke liye Chrome → ⋮ → Settings → Site settings → Location → Allow.</div>';
+}
+
+/* ======= boot ======= */
+route();
+syncPending(); fetchAll();
+</script>
+</body>
+</html>
