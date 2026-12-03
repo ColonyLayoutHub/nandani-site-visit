@@ -36,7 +36,7 @@ h2{font-size:14px;margin:0 0 10px;color:var(--navy2);text-transform:uppercase;le
 .ok{color:var(--green)}.bad{color:var(--red)}.mute{color:var(--mute);font-size:12px}
 .chk{display:flex;gap:8px;align-items:center;padding:4px 0}.chk input{width:20px;height:20px}
 .fl{width:100%;border-collapse:collapse}.fl th,.fl td{border:1px solid var(--line);padding:3px;font-size:12px}
-.fl th{background:#f3f5fa;text-align:left}.fl input{width:100%;border:0;padding:7px 4px;min-width:64px;background:transparent}
+.fl th{background:#f3f5fa;text-align:left}.fl input{width:100%;border:0;padding:9px 4px;min-width:92px;background:transparent}
 .tw{overflow-x:auto}
 #map{height:calc(100vh - 210px);min-height:360px;border-radius:12px;border:1px solid var(--line)}
 .item{display:flex;gap:10px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.item:last-child{border:0}
@@ -110,7 +110,7 @@ const SECS = [
   { t: "Remarks & rates", f: [["remarks", "Remarks of visitor (Hindi chalega)", "area"], ["landRate", "Land rate in locality (₹/sqft)", "num"], ["unitValue", "House / unit value in locality (₹)", "num"]] }
 ];
 const FCOLS = ["Basement", "GF", "FF", "SF", "TF"];
-const FROWS = [["bua", "Built-up size"], ["struct", "Type of struct."], ["interior", "Interior"], ["comp", "Composition"], ["stage", "Stage of const."]];
+const FROWS = [["bua", "Built-up size (sqft)"], ["struct", "Type of Structure", ["RCC", "Load Bearing", "Steel / Tin Shed", "Kachha", "NA"]], ["interior", "Interior", ["Good", "Average", "Poor", "Unfinished", "NA"]], ["comp", "Composition", ["1 Room", "1 Room + Kitchen", "1BHK", "2BHK", "3BHK", "Hall + Kitchen", "Shop", "Godown / Cowshed", "Open", "NA"]], ["stage", "Stage of Construction", ["Completed", "Finishing", "Plaster", "Slab casted", "Brick work", "Plinth", "Not started", "NA"]]];
 
 /* ======= state ======= */
 const S = { view: "new", geo: null, geoErr: "", list: LS.get("visits", []), current: null, map: null, layer: null, draft: LS.get("draft", {}) };
@@ -189,7 +189,7 @@ function vNew() {
   SECS.forEach(s => {
     h += '<div class="card"><h2>' + esc(s.t) + '</h2>';
     if (s.f) h += '<div class="g">' + s.f.map(f => inp(f[0], f[1], f[2], f[3], f[4])).join("") + '</div>';
-    if (s.floors) { const fl = S.draft.fl || {}; h += '<div class="tw" style="margin-top:10px"><table class="fl"><tr><th>Floor</th>' + FCOLS.map(c => '<th>' + c + '</th>').join("") + '</tr>' + FROWS.map(([rk, rl]) => '<tr><th>' + rl + '</th>' + FCOLS.map(c => '<td><input data-k="fl.' + c + '.' + rk + '" value="' + esc((fl[c] || {})[rk] || "") + '"></td>').join("") + '</tr>').join("") + '</table></div>'; }
+    if (s.floors) { const fl = S.draft.fl || {}; h += '<div class="tw" style="margin-top:10px"><table class="fl"><tr><th>Floor</th>' + FCOLS.map(c => '<th>' + c + '</th>').join("") + '</tr>' + FROWS.map(([rk, rl, op]) => '<tr><th>' + rl + '</th>' + FCOLS.map(c => '<td><input data-k="fl.' + c + '.' + rk + '"' + (op ? ' list="fo_' + rk + '" placeholder="▾"' : ' inputmode="decimal" placeholder="sqft"') + ' value="' + esc((fl[c] || {})[rk] || "") + '"></td>').join("") + '</tr>').join("") + FROWS.filter(r => r[2]).map(([rk, , op]) => '<datalist id="fo_' + rk + '">' + op.map(o => '<option value="' + esc(o) + '">').join("") + '</datalist>').join("") + '</table></div>'; }
     if (s.risk) { const dr = S.draft.risk || {}, ks = Object.keys(dr).filter(k => dr[k] && dr[k].type != null); h += '<div id="risks">' + (ks.length ? ks : ["c0"]).map(k => riskRow(k, dr[k] || {})).join("") + '</div><button class="btn gh" id="addRisk" style="margin-top:8px">➕ Add risk</button>'; }
     h += '</div>';
   });
