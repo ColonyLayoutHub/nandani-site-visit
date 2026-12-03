@@ -100,7 +100,7 @@ const SECS = [
   { t: "Address at site", f: [["hn", "HN / Plot no."], ["wn", "Ward no."], ["gali", "Gali / Mohalla"], ["village", "Village / Colony"], ["teh", "Teh / Post"], ["dist", "District"], ["landmark", "Landmark"]] },
   { t: "Type of property", f: [["structure", "Structure type", OPT.structure], ["use", "Use (Resi/Com/Mix/Ind)", OPT.use], ["locClass", "Mid / Low / High", OPT.locClass], ["locType", "Locality Resi / Comm", OPT.locType], ["occupied", "Occupied by", OPT.occ], ["tenure", "Tenure"], ["age", "Age of property (yrs)", "num"], ["floors", "No. of floors", OPT.floors], ["onFloor", "Located on floor"], ["slab", "Slab type", OPT.slab], ["toiletKitchen", "Toilet & kitchen avail.", OPT.yn], ["proposedWork", "Proposed work if any"], ["workStage", "Work stage"], ["exteriors", "Exteriors of property"]] },
   { t: "Four boundaries as per site", f: [["bE", "East"], ["bW", "West"], ["bN", "North"], ["bS", "South"]] },
-  { t: "Plot", f: [["plotL", "Length (ft)", "num"], ["plotW", "Width (ft)", "num"], ["plotArea", "Plot area (sqft) — auto", "num"]], floors: true },
+  { t: "Plot", f: [["plotL", "Length (ft)", "num"], ["plotW", "Width (ft)", "num"], ["plotArea", "Plot area (sqft) — auto / manual", "num"]], floors: true },
   { t: "Locality", f: [["railway", "Railway station (km)", "num"], ["hospital", "Hospital (km)", "num"], ["busStand", "Bus stand (km)", "num"], ["roadType", "Type of road", OPT.road], ["roadWidth", "Road width (ft)", "num"], ["water", "Water conn.", OPT.yn], ["electricity", "Electricity", OPT.yn]] },
   { t: "Risks", risk: [["nala", "Nala"], ["ht", "HT line"], ["grave", "Grave yard"], ["river", "River bank"], ["master", "As per master plan"], ["negative", "Negative area"]] },
   { t: "Remarks & rates", f: [["remarks", "Remarks of visitor (Hindi chalega)", "area"], ["landRate", "Land rate in locality (₹/sqft)", "num"], ["unitValue", "House / unit value in locality (₹)", "num"], ["photosTaken", "Photos taken (kitchen, rooms, hall, toilets, cowshed/godown…)", "area"]] }
@@ -161,7 +161,7 @@ function inp(k, l, t, req) {
   let x;
   if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value=""></option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
   else if (t === "area") x = '<textarea data-k="' + k + '">' + esc(v) + '</textarea>';
-  else x = '<input data-k="' + k + '" type="' + (t === "num" ? "number" : t === "tel" ? "tel" : "text") + '"' + (t === "num" ? ' inputmode="decimal" step="any"' : '') + (t === "tel" ? ' inputmode="numeric" maxlength="10"' : '') + (k === "plotArea" ? " readonly" : "") + ' value="' + esc(v) + '">';
+  else x = '<input data-k="' + k + '" type="' + (t === "num" ? "number" : t === "tel" ? "tel" : "text") + '"' + (t === "num" ? ' inputmode="decimal" step="any"' : '') + (t === "tel" ? ' inputmode="numeric" maxlength="10"' : '') + ' value="' + esc(v) + '">';
   return '<div class="f' + (t === "area" ? " w" : "") + '"><label>' + esc(l) + (req ? " <i>*</i>" : "") + '</label>' + x + '</div>';
 }
 function vNew() {
@@ -198,7 +198,7 @@ async function submit() {
   if (!d.visitBy) miss.push("visit done by");
   if (miss.length) { toast("Bharna baaki: " + miss.join(", "), 4500); return; }
   LS.set("by", d.visitBy);
-  const v = { ...d, id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), geo: S.geo, createdAt: Date.now(), plotArea: lw(d) || "" };
+  const v = { ...d, id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), geo: S.geo, createdAt: Date.now(), plotArea: d.plotArea || lw(d) || "" };
   S.list.unshift(v); LS.set("visits", S.list.slice(0, 500));
   S.draft = {}; LS.set("draft", {}); S.geo = null;
   location.hash = "v-" + v.id;
@@ -237,7 +237,7 @@ function vView(v) {
   const V = x => '<span class="v">' + esc(x == null || x === "" ? "—" : x) + '</span>';
   const kv = rows => '<table>' + rows.map((r, i) => i % 2 ? "" : '<tr><td class="k">' + esc(r[0]) + '</td><td>' + V(r[1]) + '</td>' + (rows[i + 1] ? '<td class="k">' + esc(rows[i + 1][0]) + '</td><td>' + V(rows[i + 1][1]) + '</td>' : '<td></td><td></td>') + '</tr>').join("") + '</table>';
   const sec = (t, b) => '<div class="blk"><div class="s">' + esc(t) + '</div>' + b + '</div>';
-  const get = (s) => s.f.map(([k, l]) => [l.replace(/ — auto| \(Hindi chalega\)|\(.*?…\)/g, "").trim(), v[k]]);
+  const get = (s) => s.f.map(([k, l]) => [l.replace(/ — auto \/ manual| \(Hindi chalega\)|\(.*?…\)/g, "").trim(), v[k]]);
   const g = v.geo || {}; const fl = v.fl || {}; const cols = FCOLS.filter(c => Object.values(fl[c] || {}).some(Boolean));
   const risks = (SECS.find(s => s.risk).risk).filter(([k]) => ((v.risk || {})[k] || {}).y).map(([k, l]) => l + (v.risk[k].note ? " (" + v.risk[k].note + ")" : ""));
   let h = '<div class="row" style="margin-bottom:8px"><a class="btn gh" href="#list" style="text-decoration:none">← Visits</a><span class="sp"></span>' + (v.server || v.synced ? '<span class="tag">✓ Server</span>' : '<span class="tag p">Phone only — pending</span>') + '</div><div style="overflow-x:auto"><div class="rep" id="rep">';
