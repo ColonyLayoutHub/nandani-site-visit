@@ -12,7 +12,7 @@
 var TEAM_KEY = 'nandani-2026';
 
 var HEAD = ['Visit ID', 'Saved at', 'Visit date', 'Applicant', 'Mobile', 'Latitude', 'Longitude', 'Accuracy (m)',
-  'Village', 'Tehsil', 'District', 'Bank', 'Visit type', 'Lead ID', 'Visit by', 'Google Map', 'Full data (JSON)'];
+  'Village', 'Tehsil', 'District', 'Bank', 'Visit type', 'Geo source', 'Visit by', 'Google Map', 'Full data (JSON)'];
 
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
@@ -49,13 +49,33 @@ function save_(v) {
   try {
     var sh = sheet_();
     var found = sh.getRange('A:A').createTextFinder(v.id).matchEntireCell(true).findNext();
-    if (found) return { ok: true, duplicate: true };            // same visit never saved twice
+    if (found) return { ok: true, duplicate: true, existing: v.id };   // same visit never saved twice
     var g = v.geo || {};
+    var dupId = sameCaseNear_(sh, v, g);                            // same case at same location (within 100 m)
+    if (dupId) return { ok: true, duplicate: true, existing: dupId };
     sh.appendRow([v.id, new Date(), v.visitDate || '', v.applicant, "'" + v.mobile, g.lat || '', g.lng || '', g.acc || '',
-      v.village || '', v.teh || '', v.dist || '', v.bank || '', v.visitType || '', v.leadId || '', v.visitBy || '',
+      v.village || '', v.teh || '', v.dist || '', v.bank || '', v.visitType || '', g.manual ? 'Manual' : 'Auto GPS', v.visitBy || '',
       g.lat ? 'https://www.google.com/maps?q=' + g.lat + ',' + g.lng : '', JSON.stringify(v)]);
     return { ok: true };
   } finally { lock.releaseLock(); }
+}
+
+function sameCaseNear_(sh, v, g) {
+  var n = sh.getLastRow(); if (n < 2 || !g.lat) return null;
+  var vals = sh.getRange(2, 1, n - 1, 7).getValues();
+  var nm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g, ''); };
+  for (var i = 0; i < vals.length; i++) {
+    var r = vals[i];
+    if (!r[5]) continue;
+    var same = String(r[4]).replace(/^'/, '') === String(v.mobile) || (nm(r[3]) && nm(r[3]) === nm(v.applicant));
+    if (same && distM_(+r[5], +r[6], +g.lat, +g.lng) < 100) return r[0];
+  }
+  return null;
+}
+function distM_(a1, o1, a2, o2) {
+  var R = 6371000, rd = function (x) { return x * Math.PI / 180; }, dA = rd(a2 - a1), dO = rd(o2 - o1);
+  var h = Math.sin(dA / 2) * Math.sin(dA / 2) + Math.cos(rd(a1)) * Math.cos(rd(a2)) * Math.sin(dO / 2) * Math.sin(dO / 2);
+  return 2 * R * Math.asin(Math.sqrt(h));
 }
 
 function list_() {
