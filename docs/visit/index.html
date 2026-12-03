@@ -112,7 +112,7 @@ const SECS = [
 ];
 const FCOLS = ["Basement", "GF", "FF", "SF", "TF"];
 const FNAME = { Basement: "Basement", GF: "Ground Floor (GF)", FF: "First Floor (FF)", SF: "Second Floor (SF)", TF: "Third Floor (TF)" };
-const FROWS = [["bua", "Built-up size (sqft)"], ["struct", "Type of Structure", ["RCC", "Load Bearing", "Steel / Tin Shed", "Kachha", "NA"]], ["interior", "Interior", ["Good", "Average", "Poor", "Unfinished", "NA"]], ["comp", "Composition", ["1 Room", "1 Room + Kitchen", "1BHK", "2BHK", "3BHK", "Hall + Kitchen", "Shop", "Godown / Cowshed", "Open", "NA"]], ["stage", "Stage of Construction", ["Completed", "Finishing", "Plaster", "Slab casted", "Brick work", "Plinth", "Not started", "NA"]]];
+const FROWS = [["bua", "Built-up size (sqft)"], ["struct", "Type of Structure", ["RCC", "Load Bearing", "Steel / Tin Shed", "Kachha", "NA"]], ["interior", "Interior / Flooring", ["Good", "Average", "Poor", "Unfinished", "NA"]], ["comp", "Composition", ["1 Room", "1 Room + Kitchen", "1BHK", "2BHK", "3BHK", "Hall + Kitchen", "Shop", "Godown / Cowshed", "Open", "NA"]], ["stage", "Stage of Construction", ["Completed", "Finishing", "Plaster", "Slab casted", "Brick work", "Plinth", "Not started", "NA"]]];
 
 /* ======= state ======= */
 const S = { view: "new", geo: null, geoErr: "", list: LS.get("visits", []), current: null, map: null, layer: null, draft: LS.get("draft", {}) };
@@ -182,7 +182,7 @@ const EX = { applicant: "Ramesh Patidar", so: "S/o Mohanlal Patidar", mobile: "9
   tenure: "Since 2015", age: "8", onFloor: "GF", proposedWork: "FF construction", workStage: "Slab casted", exteriors: "Plaster + paint",
   bE: "Road", bW: "House of Mohanlal", bN: "Open plot", bS: "House of Suresh", plotL: "30", plotW: "50", plotArea: "1500",
   roadWidth: "20", meterNo: "MPWZ1234567", custNo: "N1234567890", remarks: "G+1 RCC makan, 20 ft CC road, boundaries match", landRate: "1200", unitValue: "1500000",
-  visitBy: "Sandeep Patidar", bua: "800", struct: "RCC", interior: "Average", comp: "2 Room + Kitchen", stage: "Completed" };
+  visitBy: "Sandeep Patidar", bua: "800", struct: "RCC", interior: "Tiles / PCC / Stone", comp: "2 Room + Kitchen", stage: "Completed" };
 const ph = k => EX[k] ? ' placeholder="e.g. ' + esc(EX[k]) + '"' : '';
 function inp(k, l, t, req, dep) {
   const v = S.draft[k] != null ? S.draft[k] : (k === "visitType" ? "Fresh" : "");
