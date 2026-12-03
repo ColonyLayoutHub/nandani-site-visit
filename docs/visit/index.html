@@ -26,6 +26,7 @@ h2{font-size:14px;margin:0 0 10px;color:var(--navy2);text-transform:uppercase;le
 .f label i{color:var(--red);font-style:normal}
 .f input,.f select,.f textarea{border:1px solid #cfd6e4;border-radius:8px;padding:10px;background:#fff;width:100%;min-height:44px}
 .f textarea{min-height:76px}
+input::placeholder,textarea::placeholder{color:#a7afc0;font-style:italic}
 .btn{border:0;border-radius:9px;padding:11px 14px;font-weight:700;cursor:pointer;background:var(--navy);color:#fff;min-height:44px}
 .btn.g2{background:var(--green)}.btn.o{background:var(--orange)}.btn.gh{background:#fff;color:var(--navy);border:1px solid #cfd6e4}
 .btn.big{width:100%;font-size:17px;padding:15px}
@@ -176,17 +177,24 @@ async function reverse(g) {   // fill village / tehsil / district from location 
 }
 
 /* ======= new visit form ======= */
+const EX = { applicant: "Ramesh Patidar", so: "S/o Mohanlal Patidar", mobile: "9876543210", personMet: "Ramesh Patidar", personMobile: "9876543210",
+  hn: "12", wn: "5", gali: "Ram Mandir wali gali", village: "Rinda", teh: "Mandsaur", dist: "Mandsaur", landmark: "Near Gram Panchayat",
+  tenure: "Since 2015", age: "8", onFloor: "GF", proposedWork: "FF construction", workStage: "Slab casted", exteriors: "Plaster + paint",
+  bE: "Road", bW: "House of Mohanlal", bN: "Open plot", bS: "House of Suresh", plotL: "30", plotW: "50", plotArea: "1500",
+  roadWidth: "20", meterNo: "MPWZ1234567", custNo: "N1234567890", remarks: "G+1 RCC makan, 20 ft CC road, boundaries match", landRate: "1200", unitValue: "1500000",
+  visitBy: "Sandeep Patidar", bua: "800", struct: "RCC", interior: "Average", comp: "2 Room + Kitchen", stage: "Completed" };
+const ph = k => EX[k] ? ' placeholder="e.g. ' + esc(EX[k]) + '"' : '';
 function inp(k, l, t, req, dep) {
   const v = S.draft[k] != null ? S.draft[k] : (k === "visitType" ? "Fresh" : "");
   let x;
-  if (k === "bank") x = '<input data-k="bank" list="bankList" placeholder="List se chunein ya type karein" value="' + esc(v) + '"><datalist id="bankList">' + BANKS.filter(b => b !== "Other").map(b => '<option value="' + esc(b) + '">').join("") + '</datalist>';
-  else if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value=""></option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
-  else if (t === "area") x = '<textarea data-k="' + k + '">' + esc(v) + '</textarea>';
-  else x = '<input data-k="' + k + '" type="' + (t === "num" ? "number" : t === "tel" ? "tel" : "text") + '"' + (t === "num" ? ' inputmode="decimal" step="any"' : '') + (t === "tel" ? ' inputmode="numeric" maxlength="10"' : '') + ' value="' + esc(v) + '">';
+  if (k === "bank") x = '<input data-k="bank" list="bankList" placeholder="e.g. InCred / Cred (list ya type)" value="' + esc(v) + '"><datalist id="bankList">' + BANKS.filter(b => b !== "Other").map(b => '<option value="' + esc(b) + '">').join("") + '</datalist>';
+  else if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value="">— chunein —</option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
+  else if (t === "area") x = '<textarea data-k="' + k + '"' + ph(k) + '>' + esc(v) + '</textarea>';
+  else x = '<input data-k="' + k + '" type="' + (t === "num" ? "number" : t === "tel" ? "tel" : "text") + '"' + (t === "num" ? ' inputmode="decimal" step="any"' : '') + (t === "tel" ? ' inputmode="numeric" maxlength="10"' : '') + ph(k) + ' value="' + esc(v) + '">';
   return '<div class="f' + (t === "area" ? " w" : "") + '"' + (dep ? ' data-dep="' + dep + '"' : '') + '><label>' + esc(l) + (req ? " <i>*</i>" : "") + '</label>' + x + '</div>';
 }
 function vNew() {
-  let h = '<div class="card"><h2>Geo-tag</h2><div class="geo" id="geo"></div><div class="f" style="margin-top:10px"><label>Manual geo-tag (lat, long ya Google Maps link) — bhara ho to yahi save hoga</label><input data-k="geoManual" id="mgeo" placeholder="24.0734, 75.0693" value="' + esc(S.draft.geoManual || "") + '"><div id="mgeoMsg" class="mute"></div></div></div>';
+  let h = '<div class="card"><h2>Geo-tag</h2><div class="geo" id="geo"></div><div class="f" style="margin-top:10px"><label>Manual geo-tag (lat, long ya Google Maps link) — bhara ho to yahi save hoga</label><input data-k="geoManual" id="mgeo" placeholder="e.g. 24.0734, 75.0693" value="' + esc(S.draft.geoManual || "") + '"><div id="mgeoMsg" class="mute"></div></div></div>';
   SECS.forEach(s => {
     h += '<div class="card"><h2>' + esc(s.t) + '</h2>';
     if (s.f) h += '<div class="g">' + s.f.map(f => inp(f[0], f[1], f[2], f[3], f[4])).join("") + '</div>';
@@ -194,7 +202,7 @@ function vNew() {
     if (s.risk) { const dr = S.draft.risk || {}, ks = Object.keys(dr).filter(k => dr[k] && dr[k].type != null); h += '<div id="risks">' + (ks.length ? ks : ["c0"]).map(k => riskRow(k, dr[k] || {})).join("") + '</div><button class="btn gh" id="addRisk" style="margin-top:8px">➕ Add risk</button>'; }
     h += '</div>';
   });
-  h += '<div class="card"><div class="g">' + '<div class="f"><label>Visit done by <i>*</i></label><input data-k="visitBy" value="' + esc(S.draft.visitBy || cfg().by) + '"></div><div class="f"><label>Date</label><input data-k="visitDate" type="date" value="' + esc(S.draft.visitDate || today()) + '"></div></div></div>';
+  h += '<div class="card"><div class="g">' + '<div class="f"><label>Visit done by <i>*</i></label><input data-k="visitBy"' + ph("visitBy") + ' value="' + esc(S.draft.visitBy || cfg().by) + '"></div><div class="f"><label>Date</label><input data-k="visitDate" type="date" value="' + esc(S.draft.visitDate || today()) + '"></div></div></div>';
   return h;
 }
 function riskRow(k, r) {
@@ -202,14 +210,14 @@ function riskRow(k, r) {
   const opts = ["No risk"].concat(SECS.find(x => x.risk).risk.map(x => x[1]), ["Other"]);
   const t = r.type || "";
   return '<div class="row rk" style="border-bottom:1px solid var(--line);padding:6px 0"><select data-k="risk.' + k + '.type" style="' + st + ';flex:1;min-width:150px"><option value="">Type of risk…</option>' + opts.map(o => '<option' + (o === t ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>' +
-    '<input data-k="risk.' + k + '.name" placeholder="Risk name" value="' + esc(r.name || "") + '" style="' + st + ';width:130px;display:' + (t === "Other" ? "" : "none") + '">' +
-    '<input data-k="risk.' + k + '.note" placeholder="distance / note" value="' + esc(r.note || "") + '" style="' + st + ';flex:1;min-width:110px;display:' + (t && t !== "No risk" ? "" : "none") + '">' +
+    '<input data-k="risk.' + k + '.name" placeholder="e.g. Railway line" value="' + esc(r.name || "") + '" style="' + st + ';width:130px;display:' + (t === "Other" ? "" : "none") + '">' +
+    '<input data-k="risk.' + k + '.note" placeholder="e.g. 50 m door" value="' + esc(r.note || "") + '" style="' + st + ';flex:1;min-width:110px;display:' + (t && t !== "No risk" ? "" : "none") + '">' +
     '<button class="btn gh" data-del style="padding:6px 10px;min-height:40px">✕</button></div>';
 }
 function floorRow(k, r) {
   const used = r.floor || "";
   return '<div class="flb" style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px"><div class="row"><div class="f" style="flex:1"><label>Floor</label><select data-k="flr.' + k + '.floor"><option value="">Floor chunein…</option>' + FCOLS.map(c => '<option value="' + c + '"' + (c === used ? " selected" : "") + '>' + FNAME[c] + '</option>').join("") + '</select></div><button class="btn gh" data-del style="align-self:flex-end;padding:6px 12px">✕</button></div><div class="g" style="margin-top:8px">' +
-    FROWS.map(([rk, rl]) => '<div class="f"><label>' + esc(rl) + '</label><input data-k="flr.' + k + '.' + rk + '"' + (rk === "bua" ? ' inputmode="decimal"' : '') + ' value="' + esc(r[rk] || "") + '"></div>').join("") + '</div></div>';
+    FROWS.map(([rk, rl]) => '<div class="f"><label>' + esc(rl) + '</label><input data-k="flr.' + k + '.' + rk + '"' + (rk === "bua" ? ' inputmode="decimal"' : '') + ph(rk) + ' value="' + esc(r[rk] || "") + '"></div>').join("") + '</div></div>';
 }
 const floorsOf = d => { const fl = {}; Object.values(d.flr || {}).forEach(r => { if (r && r.floor) { const x = { ...r }; delete x.floor; fl[r.floor] = x; } }); return fl; };
 function collect() {
