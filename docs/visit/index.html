@@ -103,7 +103,7 @@ const SECS = [
   { t: "Plot", f: [["plotL", "Length (ft)", "num"], ["plotW", "Width (ft)", "num"], ["plotArea", "Plot area (sqft) — auto / manual", "num"]], floors: true },
   { t: "Locality", f: [["roadType", "Type of Road", OPT.road], ["roadWidth", "Road Width (ft)", "num"], ["meter", "Electricity Meter", OPT.yn], ["meterNo", "Meter No.", "", 0, "meter"], ["bill", "Electricity Bill", OPT.yn], ["custNo", "Customer No.", "", 0, "bill"]] },
   { t: "Risks", risk: [["nala", "Nala"], ["ht", "HT line"], ["grave", "Grave yard"], ["river", "River bank"], ["master", "As per master plan"], ["negative", "Negative area"]] },
-  { t: "Remarks & rates", f: [["remarks", "Remarks of visitor (Hindi chalega)", "area"], ["landRate", "Land rate in locality (₹/sqft)", "num"], ["unitValue", "House / unit value in locality (₹)", "num"], ["photosTaken", "Photos taken (kitchen, rooms, hall, toilets, cowshed/godown…)", "area"]] }
+  { t: "Remarks & rates", f: [["remarks", "Remarks of visitor (Hindi chalega)", "area"], ["landRate", "Land rate in locality (₹/sqft)", "num"], ["unitValue", "House / unit value in locality (₹)", "num"]] }
 ];
 const FCOLS = ["Basement", "GF", "FF", "SF", "TF"];
 const FROWS = [["bua", "Built-up size"], ["struct", "Type of struct."], ["interior", "Interior"], ["comp", "Composition"], ["stage", "Stage of const."]];
@@ -170,11 +170,17 @@ function vNew() {
     h += '<div class="card"><h2>' + esc(s.t) + '</h2>';
     if (s.f) h += '<div class="g">' + s.f.map(f => inp(f[0], f[1], f[2], f[3], f[4])).join("") + '</div>';
     if (s.floors) { const fl = S.draft.fl || {}; h += '<div class="tw" style="margin-top:10px"><table class="fl"><tr><th>Floor</th>' + FCOLS.map(c => '<th>' + c + '</th>').join("") + '</tr>' + FROWS.map(([rk, rl]) => '<tr><th>' + rl + '</th>' + FCOLS.map(c => '<td><input data-k="fl.' + c + '.' + rk + '" value="' + esc((fl[c] || {})[rk] || "") + '"></td>').join("") + '</tr>').join("") + '</table></div>'; }
-    if (s.risk) h += s.risk.map(([k, l]) => { const r = (S.draft.risk || {})[k] || {}; return '<div class="row" style="border-bottom:1px solid var(--line);padding:4px 0"><label class="chk" style="min-width:150px"><input type="checkbox" data-k="risk.' + k + '.y"' + (r.y ? " checked" : "") + '> ' + l + '</label><input data-k="risk.' + k + '.note" placeholder="distance / note" value="' + esc(r.note || "") + '" style="flex:1;border:1px solid #cfd6e4;border-radius:8px;padding:8px;min-width:120px"></div>'; }).join("");
+    if (s.risk) { const dr = S.draft.risk || {}; h += '<div id="risks">' + s.risk.map(([k, l]) => riskRow(k, l, dr[k] || {})).concat(Object.keys(dr).filter(k => k[0] === "c").map(k => riskRow(k, null, dr[k]))).join("") + '</div><button class="btn gh" id="addRisk" style="margin-top:8px">➕ Add risk</button>'; }
     h += '</div>';
   });
   h += '<div class="card"><div class="g">' + '<div class="f"><label>Visit done by <i>*</i></label><input data-k="visitBy" value="' + esc(S.draft.visitBy || cfg().by) + '"></div><div class="f"><label>Date</label><input data-k="visitDate" type="date" value="' + esc(S.draft.visitDate || today()) + '"></div></div></div>';
   return h;
+}
+function riskRow(k, l, r) {
+  const st = "border:1px solid #cfd6e4;border-radius:8px;padding:8px;min-height:40px;background:#fff";
+  return '<div class="row" style="border-bottom:1px solid var(--line);padding:6px 0">' + (l ? '<b style="min-width:120px;font-size:14px">' + esc(l) + '</b>' : '<input data-k="risk.' + k + '.name" placeholder="Risk name" value="' + esc(r.name || "") + '" style="' + st + ';width:120px">') +
+    '<select data-k="risk.' + k + '.y" style="' + st + '">' + ["No", "Yes"].map(o => '<option' + ((r.y === true ? "Yes" : r.y) === o ? " selected" : "") + '>' + o + '</option>').join("") + '</select>' +
+    '<input data-k="risk.' + k + '.note" placeholder="distance / note" value="' + esc(r.note || "") + '" style="' + st + ';flex:1;min-width:110px">' + (l ? '' : '<button class="btn gh" data-del style="padding:6px 10px;min-height:40px">✕</button>') + '</div>';
 }
 function collect() {
   const o = {};
@@ -188,6 +194,7 @@ function bindNew() {
   const app = $("#app");
   app.oninput = e => { if (["plotL", "plotW"].includes(e.target.dataset.k)) { const a = lw(); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
   app.onchange = () => { deps(); saveDraft(); };
+  app.onclick = e => { if (e.target.id === "addRisk") { $("#risks").insertAdjacentHTML("beforeend", riskRow("c" + Date.now().toString(36), null, {})); $("#risks").lastElementChild.querySelector("input").focus(); saveDraft(); } if (e.target.dataset.del != null) { e.target.closest(".row").remove(); saveDraft(); } };
   deps();
   setTimeout(() => { $("#sub").onclick = submit; $("#clr").onclick = () => { if (!confirm("Form saaf karein?")) return; S.draft = {}; LS.set("draft", {}); S.geo = null; render(); }; });
 }
@@ -241,7 +248,7 @@ function vView(v) {
   const sec = (t, b) => '<div class="blk"><div class="s">' + esc(t) + '</div>' + b + '</div>';
   const get = (s) => s.f.filter(f => !f[4] || v[f[4]] === "Yes").map(([k, l]) => [l.replace(/ — auto \/ manual| \(Hindi chalega\)|\(.*?…\)/g, "").trim(), v[k]]);
   const g = v.geo || {}; const fl = v.fl || {}; const cols = FCOLS.filter(c => Object.values(fl[c] || {}).some(Boolean));
-  const risks = (SECS.find(s => s.risk).risk).filter(([k]) => ((v.risk || {})[k] || {}).y).map(([k, l]) => l + (v.risk[k].note ? " (" + v.risk[k].note + ")" : ""));
+  const RL = Object.fromEntries(SECS.find(s => s.risk).risk); const risks = Object.entries(v.risk || {}).filter(([k, r]) => r && (r.y === "Yes" || r.y === true) && (RL[k] || r.name)).map(([k, r]) => (r.name || RL[k]) + (r.note ? " (" + r.note + ")" : ""));
   let h = '<div class="row" style="margin-bottom:8px"><a class="btn gh" href="#list" style="text-decoration:none">← Visits</a><span class="sp"></span>' + (v.server || v.synced ? '<span class="tag">✓ Server</span>' : '<span class="tag p">Phone only — pending</span>') + '</div><div style="overflow-x:auto"><div class="rep" id="rep">';
   h += '<div class="blk"><div class="lh"><div class="lg">NA</div><div><h1>NANDANI ASSOCIATES</h1><div class="tg">Property Valuer, Planner &amp; Designer</div></div></div><div class="ti">SITE VISIT FORMAT</div>' +
     '<table><tr><td class="k">Visit ID</td><td>' + V(v.id) + '</td><td class="k">Date of visit</td><td>' + V(fmtD(v.visitDate)) + '</td></tr><tr><td class="k">Geo-tag</td><td colspan="3">' + V(g.lat ? g.lat + ", " + g.lng + "  (±" + g.acc + " m, " + new Date(g.t).toLocaleString("en-IN") + ")" : "") + '<br><span style="font-size:10px">' + esc(gmap(g)) + '</span></td></tr></table></div>';
