@@ -68,7 +68,7 @@ h2{font-size:14px;margin:0 0 10px;color:var(--navy2);text-transform:uppercase;le
 <script>
 "use strict";
 /* ======= built-in server (paste your Apps Script /exec URL + team key here, or set in Settings) ======= */
-const DEFAULT_SERVER = "";
+const DEFAULT_SERVER = "https://script.google.com/macros/s/AKfycbyx_-ANtieX9Ah34BAZTDZirFqKrLnmpmWdG94Q7KSqS_va8Rf_79TV8aFBPuFn4ec1zw/exec";
 const DEFAULT_KEY = "nandani-2026";
 const BANKS = ["InCred / Cred","SRG Housing Finance","Sitara (Sewa Grih Rin)","Namdev Finvest","Ambit Finvest","Satin Housing Finance","Choice Finserv","Laxmi India Finance","Vastu Housing Finance","Ummeed Housing Finance","Muthoot FinCorp","Ugro Capital","Other"];
 
@@ -87,7 +87,7 @@ function parseGeo(t) { t = String(t || ""); const m = t.match(/(-?\d{1,2}\.\d+)\
 function distM(a, b) { const R = 6371000, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
 const normName = x => String(x || "").toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g, "");
 function dupOf(v) { return S.list.find(x => x.id !== v.id && x.geo && x.geo.lat && (String(x.mobile) === String(v.mobile) || (normName(x.applicant) && normName(x.applicant) === normName(v.applicant))) && distM(x.geo, v.geo) < 100); }
-const cfg = () => ({ url: LS.get("srv", DEFAULT_SERVER), key: LS.get("key", DEFAULT_KEY), by: LS.get("by", "") });
+const cfg = () => ({ url: LS.get("srv", "") || DEFAULT_SERVER, key: LS.get("key", "") || DEFAULT_KEY, by: LS.get("by", "") });
 
 /* ======= form definition (same as paper visit format) ======= */
 const OPT = {
