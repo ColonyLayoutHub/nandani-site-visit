@@ -82,6 +82,7 @@ const fmtD = s => { if (!s) return ""; const d = new Date(String(s).length === 1
 const gmap = g => g && g.lat ? "https://www.google.com/maps?q=" + g.lat + "," + g.lng : "";
 function loadScript(src) { return new Promise((res, rej) => { if (document.querySelector('script[src="' + src + '"]')) return res(); const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load " + src)); document.head.appendChild(s); }); }
 function plotArea(s) { s = String(s || "").toLowerCase(); const m = s.match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)/); if (m) return +(+m[1] * +m[2]).toFixed(2); return 0; }
+const lw = d => { const L = +(d ? d.plotL : ($('[data-k="plotL"]') || {}).value) || 0, W = +(d ? d.plotW : ($('[data-k="plotW"]') || {}).value) || 0; return L && W ? +(L * W).toFixed(2) : 0; };
 const cfg = () => ({ url: LS.get("srv", DEFAULT_SERVER), key: LS.get("key", DEFAULT_KEY), by: LS.get("by", "") });
 
 /* ======= form definition (same as paper visit format) ======= */
@@ -94,12 +95,12 @@ const OPT = {
   slab: ["RCC", "Girder", "Tin", "Kawelu", "NA"], yn: ["Yes", "No"], road: ["CC Road", "Bitumen / Tar", "WBM / Murram", "Kachha", "No approach"]
 };
 const SECS = [
-  { t: "Applicant", f: [["applicant", "Applicant name", "", 1], ["so", "S/o / W/o"], ["mobile", "Mobile no.", "tel", 1], ["coApp", "Co-applicant"], ["bank", "Bank / Client", BANKS], ["leadId", "Lead ID"], ["visitType", "Visit type", OPT.visitType]] },
+  { t: "Applicant", f: [["applicant", "Applicant name", "", 1], ["so", "S/o / W/o"], ["mobile", "Mobile no.", "tel", 1], ["bank", "Bank / Client", BANKS], ["visitType", "Visit type", OPT.visitType]] },
   { t: "Person met", f: [["personMet", "Person met at site"], ["relation", "Relation", OPT.relation], ["personMobile", "Contact no.", "tel"]] },
-  { t: "Address at site", f: [["hn", "HN / Plot no."], ["wn", "Ward no."], ["gali", "Gali / Mohalla"], ["village", "Village / Colony"], ["teh", "Teh / Post"], ["dist", "District"], ["landmark", "Landmark"], ["wellConnected", "Well connected to"]] },
+  { t: "Address at site", f: [["hn", "HN / Plot no."], ["wn", "Ward no."], ["gali", "Gali / Mohalla"], ["village", "Village / Colony"], ["teh", "Teh / Post"], ["dist", "District"], ["landmark", "Landmark"]] },
   { t: "Type of property", f: [["structure", "Structure type", OPT.structure], ["use", "Use (Resi/Com/Mix/Ind)", OPT.use], ["locClass", "Mid / Low / High", OPT.locClass], ["locType", "Locality Resi / Comm", OPT.locType], ["occupied", "Occupied by", OPT.occ], ["tenure", "Tenure"], ["age", "Age of property (yrs)", "num"], ["floors", "No. of floors", OPT.floors], ["onFloor", "Located on floor"], ["slab", "Slab type", OPT.slab], ["toiletKitchen", "Toilet & kitchen avail.", OPT.yn], ["proposedWork", "Proposed work if any"], ["workStage", "Work stage"], ["exteriors", "Exteriors of property"]] },
   { t: "Four boundaries as per site", f: [["bE", "East"], ["bW", "West"], ["bN", "North"], ["bS", "South"]] },
-  { t: "Plot", f: [["plotSize", "Plot size (e.g. 10x40)"], ["plotArea", "Plot area (sqft) — auto", "num"]], floors: true },
+  { t: "Plot", f: [["plotL", "Length (ft)", "num"], ["plotW", "Width (ft)", "num"], ["plotArea", "Plot area (sqft) — auto", "num"]], floors: true },
   { t: "Locality", f: [["railway", "Railway station (km)", "num"], ["hospital", "Hospital (km)", "num"], ["busStand", "Bus stand (km)", "num"], ["roadType", "Type of road", OPT.road], ["roadWidth", "Road width (ft)", "num"], ["water", "Water conn.", OPT.yn], ["electricity", "Electricity", OPT.yn]] },
   { t: "Risks", risk: [["nala", "Nala"], ["ht", "HT line"], ["grave", "Grave yard"], ["river", "River bank"], ["master", "As per master plan"], ["negative", "Negative area"]] },
   { t: "Remarks & rates", f: [["remarks", "Remarks of visitor (Hindi chalega)", "area"], ["landRate", "Land rate in locality (₹/sqft)", "num"], ["unitValue", "House / unit value in locality (₹)", "num"], ["photosTaken", "Photos taken (kitchen, rooms, hall, toilets, cowshed/godown…)", "area"]] }
@@ -184,7 +185,7 @@ function saveDraft() { if (S.view !== "new") return; S.draft = collect(); LS.set
 function bindNew() {
   paintGeo();
   const app = $("#app");
-  app.oninput = e => { if (e.target.dataset.k === "plotSize") { const a = plotArea(e.target.value); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
+  app.oninput = e => { if (["plotL", "plotW"].includes(e.target.dataset.k)) { const a = lw(); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
   app.onchange = () => saveDraft();
   setTimeout(() => { $("#sub").onclick = submit; $("#clr").onclick = () => { if (!confirm("Form saaf karein?")) return; S.draft = {}; LS.set("draft", {}); S.geo = null; render(); }; });
 }
@@ -197,7 +198,7 @@ async function submit() {
   if (!d.visitBy) miss.push("visit done by");
   if (miss.length) { toast("Bharna baaki: " + miss.join(", "), 4500); return; }
   LS.set("by", d.visitBy);
-  const v = { ...d, id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), geo: S.geo, createdAt: Date.now(), plotArea: plotArea(d.plotSize) || d.plotArea || "" };
+  const v = { ...d, id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), geo: S.geo, createdAt: Date.now(), plotArea: lw(d) || "" };
   S.list.unshift(v); LS.set("visits", S.list.slice(0, 500));
   S.draft = {}; LS.set("draft", {}); S.geo = null;
   location.hash = "v-" + v.id;
@@ -252,7 +253,7 @@ function vView(v) {
   setTimeout(() => { const p = $("#pdf"), s = $("#share"); if (p) p.onclick = () => makePdf(v, false); if (s) s.onclick = () => makePdf(v, true); });
   return h;
 }
-const pdfName = v => ((v.applicant || "Visit") + " " + (v.leadId ? "(" + v.leadId + ")" : fmtD(v.visitDate))).replace(/[^\p{L}\p{N} ()._-]/gu, "").trim() + ".pdf";
+const pdfName = v => ((v.applicant || "Visit") + " " + fmtD(v.visitDate)).replace(/[^\p{L}\p{N} ()._-]/gu, "").trim() + ".pdf";
 async function makePdf(v, share) {
   const b1 = $("#pdf"), b2 = $("#share"); b1.disabled = b2.disabled = true; toast("PDF ban rahi hai…", 8000);
   try {
@@ -275,7 +276,7 @@ async function makePdf(v, share) {
 
 /* ======= list ======= */
 function vList() {
-  const q = (S.q || "").toLowerCase(); const L = S.list.filter(v => !q || [v.applicant, v.mobile, v.village, v.teh, v.dist, v.bank, v.leadId, v.visitBy].join(" ").toLowerCase().includes(q));
+  const q = (S.q || "").toLowerCase(); const L = S.list.filter(v => !q || [v.applicant, v.mobile, v.village, v.teh, v.dist, v.bank, v.visitBy].join(" ").toLowerCase().includes(q));
   setTimeout(() => { const s = $("#q"); if (s) s.oninput = () => { S.q = s.value; const p = s.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p, p); }; const r = $("#rf"); if (r) r.onclick = async () => { await syncPending(); await fetchAll(); toast("Refresh ho gaya"); render(); }; });
   return '<div class="card"><div class="row"><input id="q" placeholder="Naam, mobile, gaon…" value="' + esc(S.q || "") + '" style="flex:1;border:1px solid #cfd6e4;border-radius:8px;padding:10px;min-height:44px"><button class="btn gh" id="rf">↻</button></div></div><div class="card">' +
     (L.map(v => '<div class="item" onclick="location.hash=\'v-' + esc(v.id) + '\'"><div class="sp"><div class="t">' + esc(v.applicant) + ' <span class="mute">' + esc(v.mobile) + '</span></div><div class="mute">' + esc([v.village, v.teh, v.bank].filter(Boolean).join(" · ")) + ' · ' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '</div></div>' + (v.server || v.synced ? '' : '<span class="tag p">pending</span>') + '</div>').join("") || '<div class="mute">Abhi koi visit nahi.</div>') + '</div>';
