@@ -115,19 +115,23 @@ const FNAME = { Basement: "Basement", GF: "Ground Floor (GF)", FF: "First Floor 
 const FROWS = [["bua", "Built-up size (sqft)"], ["struct", "Type of Structure", ["RCC", "Load Bearing", "Steel / Tin Shed", "Kachha", "NA"]], ["interior", "Interior / Flooring", ["Good", "Average", "Poor", "Unfinished", "NA"]], ["comp", "Composition", ["1 Room", "1 Room + Kitchen", "1BHK", "2BHK", "3BHK", "Hall + Kitchen", "Shop", "Godown / Cowshed", "Open", "NA"]], ["stage", "Stage of Construction", ["Completed", "Finishing", "Plaster", "Slab casted", "Brick work", "Plinth", "Not started", "NA"]]];
 
 /* ======= state ======= */
+const ADMIN = /[?&]admin=1/.test(location.search);
+const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const mine = v => ADMIN || (cfg().by && norm(v.visitBy) === norm(cfg().by));
 const S = { view: "new", geo: null, geoErr: "", list: LS.get("visits", []), current: null, map: null, layer: null, draft: LS.get("draft", {}) };
 
 /* ======= routing ======= */
 window.addEventListener("hashchange", route);
 function route() { const h = location.hash.slice(1); S.view = h.startsWith("v-") ? "view" : (["new", "map", "list", "set"].includes(h) ? h : "new"); render(); window.scrollTo(0, 0); }
 function render() {
-  const pend = S.list.filter(v => !v.server && !v.synced).length;
-  $("#nav").innerHTML = [["new", "➕ New visit"], ["map", "🗺 Map"], ["list", "📋 Visits" + (pend ? " (" + pend + " pending)" : "")], ["set", "⚙"]].map(t => '<a href="#' + t[0] + '" class="' + (S.view === t[0] ? "on" : "") + '">' + t[1] + '</a>').join("");
+  const pend = S.list.filter(v => !v.server && !v.synced && mine(v)).length;
+  if (S.view !== "map") stopLive();
+  $("#nav").innerHTML = [["new", "➕ New visit"], ["map", "🗺 Map"], ["list", (ADMIN ? "📋 All visits" : "📋 My visits") + (pend ? " (" + pend + " pending)" : "")], ["set", "⚙"]].map(t => '<a href="#' + t[0] + '" class="' + (S.view === t[0] ? "on" : "") + '">' + t[1] + '</a>').join("");
   $("#net").textContent = navigator.onLine ? "" : "Offline";
   const app = $("#app");
   if (S.view === "new") { app.innerHTML = vNew(); bindNew(); if (!S.geo) getGeo(); }
   if (S.view === "view") { const id = location.hash.slice(3); S.current = S.list.find(v => v.id === id); app.innerHTML = vView(S.current); }
-  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="kml">⬇ KML (Google My Maps)</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke case dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
+  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Meri location</button>' + (ADMIN ? '<button class="btn gh" id="kml">⬇ KML</button>' : '') + '</div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke case dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
   if (S.view === "list") { app.innerHTML = vList(); }
   if (S.view === "set") { app.innerHTML = vSet(); }
   $$(".bar").forEach(b => b.remove());
@@ -330,10 +334,10 @@ async function makePdf(v, share) {
 
 /* ======= list ======= */
 function vList() {
-  const q = (S.q || "").toLowerCase(); const L = S.list.filter(v => !q || [v.applicant, v.mobile, v.village, v.teh, v.dist, v.bank, v.visitBy].join(" ").toLowerCase().includes(q));
+  const q = (S.q || "").toLowerCase(); const L = S.list.filter(v => mine(v)).filter(v => !q || [v.applicant, v.mobile, v.village, v.teh, v.dist, v.bank, v.visitBy].join(" ").toLowerCase().includes(q));
   setTimeout(() => { const s = $("#q"); if (s) s.oninput = () => { S.q = s.value; const p = s.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p, p); }; const r = $("#rf"); if (r) r.onclick = async () => { await syncPending(); await fetchAll(); toast("Refresh ho gaya"); render(); }; });
   return '<div class="card"><div class="row"><input id="q" placeholder="Naam, mobile, gaon…" value="' + esc(S.q || "") + '" style="flex:1;border:1px solid #cfd6e4;border-radius:8px;padding:10px;min-height:44px"><button class="btn gh" id="rf">↻</button></div></div><div class="card">' +
-    (L.map(v => '<div class="item" onclick="location.hash=\'v-' + esc(v.id) + '\'"><div class="sp"><div class="t">' + esc(v.applicant) + ' <span class="mute">' + esc(v.mobile) + '</span></div><div class="mute">' + esc([v.village, v.teh, v.bank].filter(Boolean).join(" · ")) + ' · ' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '</div></div>' + (v.server || v.synced ? '' : '<span class="tag p">pending</span>') + '</div>').join("") || '<div class="mute">Abhi koi visit nahi.</div>') + '</div>';
+    (L.map(v => '<div class="item" onclick="location.hash=\'v-' + esc(v.id) + '\'"><div class="sp"><div class="t">' + esc(v.applicant) + ' <span class="mute">' + esc(v.mobile) + '</span></div><div class="mute">' + esc([v.village, v.teh, v.bank].filter(Boolean).join(" · ")) + ' · ' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '</div></div>' + (v.server || v.synced ? '' : '<span class="tag p">pending</span>') + '</div>').join("") || (cfg().by || ADMIN ? '<div class="mute">Abhi aapki koi visit nahi.</div>' : '<div class="mute">Apni visits dekhne ke liye ⚙ Settings mein "Mera naam" bharein.</div>')) + '</div>';
 }
 
 /* ======= map ======= */
@@ -342,7 +346,8 @@ function drawMap() {
   S.map = L.map("map").setView([24.07, 75.07], 9);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(S.map);
   S.layer = L.layerGroup().addTo(S.map);
-  $("#mf").onchange = drawMarkers; $("#kml").onclick = kml;
+  $("#mf").onchange = drawMarkers; if ($("#kml")) $("#kml").onclick = kml; $("#me").onclick = () => { S.follow = true; if (S.liveLL) S.map.setView(S.liveLL, 17); else startLive(true); };
+  startLive(false);
   drawMarkers(); fetchAll();
 }
 function filtered() { const f = ($("#mf") || {}).value || "all", now = Date.now(); return S.list.filter(v => v.geo && v.geo.lat && (f === "all" || (f === "today" ? v.visitDate === today() : now - new Date(v.visitDate || v.createdAt).getTime() <= +f * 864e5))); }
@@ -351,8 +356,23 @@ function drawMarkers() {
   L2.forEach(v => { const c = v.server || v.synced ? "#1b2a4a" : "#e8772e"; pts.push([v.geo.lat, v.geo.lng]);
     const div = document.createElement("div"); div.innerHTML = '<b>' + esc(v.applicant) + '</b><br>' + esc(v.mobile) + '<br>' + esc([v.village, v.teh].filter(Boolean).join(", ")) + '<br>' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '<br><a target="_blank" href="' + gmap(v.geo) + '">Google Maps</a>';
     L.circleMarker([v.geo.lat, v.geo.lng], { radius: 8, color: "#fff", weight: 2, fillColor: c, fillOpacity: .95 }).bindPopup(div).addTo(S.layer); });
-  if (pts.length) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
+  if (pts.length && !S.follow) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
+  if (S.map) S.map.once("dragstart", () => { S.follow = false; });
 }
+function startLive(ask) {
+  if (!navigator.geolocation) { if (ask) toast("Is phone mein location support nahi"); return; }
+  if (S.watch != null) return;
+  S.watch = navigator.geolocation.watchPosition(p => {
+    const ll = [p.coords.latitude, p.coords.longitude], acc = Math.round(p.coords.accuracy || 0), first = !S.liveLL; S.liveLL = ll;
+    if (!S.map) return;
+    if (!S.liveDot) {
+      S.liveAcc = L.circle(ll, { radius: acc, color: "#1a73e8", weight: 1, fillColor: "#1a73e8", fillOpacity: .12 }).addTo(S.map);
+      S.liveDot = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#1a73e8", fillOpacity: 1 }).bindPopup("Aap yahan hain (±" + acc + " m)").addTo(S.map);
+    } else { S.liveDot.setLatLng(ll); S.liveAcc.setLatLng(ll).setRadius(acc); S.liveDot.setPopupContent("Aap yahan hain (±" + acc + " m)"); }
+    if (S.follow || (first && ask)) S.map.setView(ll, Math.max(S.map.getZoom(), 16));
+  }, e => { S.watch = null; if (ask) helpBox(e.code === 1 ? "denied" : "off"); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+function stopLive() { if (S.watch != null) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.liveDot = S.liveAcc = null; S.follow = false; }
 function kml() {
   const L2 = filtered(); if (!L2.length) { toast("Koi visit nahi"); return; }
   const x = s => String(s || "").replace(/[<>&]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]));
@@ -365,8 +385,8 @@ function kml() {
 function vSet() {
   const c = cfg();
   setTimeout(() => { $("#ss").onclick = async () => { LS.set("srv", $("#su").value.trim()); LS.set("key", $("#sk").value.trim()); LS.set("by", $("#sb").value.trim()); toast("Saved — test kar rahe hain…"); try { const r = await fetch($("#su").value.trim() + "?key=" + encodeURIComponent($("#sk").value.trim())); const j = await r.json(); toast(j.ok ? "Server OK ✓" : "Server: " + j.error, 5000); if (j.ok) syncPending(); } catch (e) { toast("Server se connect nahi hua — URL check karein", 5000); } }; });
-  setTimeout(bindBulk);
-  return bulkCard() + '<div class="card"><h2>Settings (is phone ke liye)</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Server URL (Apps Script /exec)</label><input id="su" value="' + esc(c.url) + '" placeholder="https://script.google.com/macros/s/…/exec"></div><div class="f"><label>Team key</label><input id="sk" value="' + esc(c.key) + '"></div><div class="f"><label>Mera naam (Visit done by)</label><input id="sb" value="' + esc(c.by) + '"></div><button class="btn g2 big" id="ss">Save &amp; test</button></div></div>' +
+  if (ADMIN) setTimeout(bindBulk);
+  return (ADMIN ? bulkCard() : "") + '<div class="card"><h2>Settings (is phone ke liye)</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Server URL (Apps Script /exec)</label><input id="su" value="' + esc(c.url) + '" placeholder="https://script.google.com/macros/s/…/exec"></div><div class="f"><label>Team key</label><input id="sk" value="' + esc(c.key) + '"></div><div class="f"><label>Mera naam (Visit done by)</label><input id="sb" value="' + esc(c.by) + '"></div><button class="btn g2 big" id="ss">Save &amp; test</button></div></div>' +
     '<div class="card mute">Phone mein abhi ' + S.list.length + ' visit, ' + S.list.filter(v => !v.server && !v.synced).length + ' pending. Location ke liye Chrome → ⋮ → Settings → Site settings → Location → Allow.</div>';
 }
 
