@@ -365,8 +365,76 @@ function kml() {
 function vSet() {
   const c = cfg();
   setTimeout(() => { $("#ss").onclick = async () => { LS.set("srv", $("#su").value.trim()); LS.set("key", $("#sk").value.trim()); LS.set("by", $("#sb").value.trim()); toast("Saved — test kar rahe hain…"); try { const r = await fetch($("#su").value.trim() + "?key=" + encodeURIComponent($("#sk").value.trim())); const j = await r.json(); toast(j.ok ? "Server OK ✓" : "Server: " + j.error, 5000); if (j.ok) syncPending(); } catch (e) { toast("Server se connect nahi hua — URL check karein", 5000); } }; });
-  return '<div class="card"><h2>Settings (is phone ke liye)</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Server URL (Apps Script /exec)</label><input id="su" value="' + esc(c.url) + '" placeholder="https://script.google.com/macros/s/…/exec"></div><div class="f"><label>Team key</label><input id="sk" value="' + esc(c.key) + '"></div><div class="f"><label>Mera naam (Visit done by)</label><input id="sb" value="' + esc(c.by) + '"></div><button class="btn g2 big" id="ss">Save &amp; test</button></div></div>' +
+  setTimeout(bindBulk);
+  return bulkCard() + '<div class="card"><h2>Settings (is phone ke liye)</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Server URL (Apps Script /exec)</label><input id="su" value="' + esc(c.url) + '" placeholder="https://script.google.com/macros/s/…/exec"></div><div class="f"><label>Team key</label><input id="sk" value="' + esc(c.key) + '"></div><div class="f"><label>Mera naam (Visit done by)</label><input id="sb" value="' + esc(c.by) + '"></div><button class="btn g2 big" id="ss">Save &amp; test</button></div></div>' +
     '<div class="card mute">Phone mein abhi ' + S.list.length + ' visit, ' + S.list.filter(v => !v.server && !v.synced).length + ' pending. Location ke liye Chrome → ⋮ → Settings → Site settings → Location → Allow.</div>';
+}
+
+/* ======= bulk upload (Excel / CSV) ======= */
+const XLSX_SRC = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+const BULK_COLS = [["applicant", "Applicant name", "Ramesh Patidar"], ["mobile", "Mobile", "9876543210"], ["latitude", "Latitude", "24.0734"], ["longitude", "Longitude", "75.0693"],
+  ["map", "Google Map link (lat/long ki jagah)", ""], ["visitDate", "Visit date", "2026-12-01"], ["village", "Village", "Rinda"], ["teh", "Tehsil", "Mandsaur"], ["dist", "District", "Mandsaur"],
+  ["bank", "Bank / Client", "InCred / Cred"], ["visitType", "Visit type", "Fresh"], ["visitBy", "Visit by", "Sandeep Patidar"], ["remarks", "Remarks", ""]];
+const ALIAS = { applicant: ["applicant", "applicantname", "name", "customername", "customer"], mobile: ["mobile", "mobileno", "mob", "phone", "contact", "contactno"],
+  latitude: ["latitude", "lat"], longitude: ["longitude", "long", "lng", "lon"], map: ["googlemaplink", "googlemap", "maplink", "map", "location", "geotag", "geo", "latlong"],
+  visitDate: ["visitdate", "date", "dateofvisit"], village: ["village", "colony", "villagecolony", "area"], teh: ["tehsil", "teh", "tehpost"], dist: ["district", "dist"],
+  bank: ["bankclient", "bank", "client", "finance"], visitType: ["visittype", "type"], visitBy: ["visitby", "visitdoneby", "engineer", "visitor"], remarks: ["remarks", "remark"] };
+const keyOf = h => { const n = String(h || "").toLowerCase().replace(/[^a-z]/g, ""); for (const k in ALIAS) if (ALIAS[k].includes(n)) return k; return null; };
+function bulkCard() {
+  return '<div class="card"><h2>⬆ Bulk upload (Excel / CSV)</h2><div class="mute" style="margin-bottom:8px">Purane cases ek saath map aur server par daalein. Zaroori: <b>Applicant name, Mobile</b> aur <b>Latitude + Longitude</b> (ya Google Map link). Same case same location par dobara nahi judega.</div>' +
+    '<div class="row"><button class="btn gh" id="bTpl">⬇ Template Excel</button><label class="btn o" style="display:inline-flex;align-items:center">📂 File chunein<input type="file" id="bFile" accept=".xlsx,.xls,.csv" hidden></label></div><div id="bOut" style="margin-top:10px"></div></div>';
+}
+function bindBulk() {
+  const t = $("#bTpl"), f = $("#bFile"); if (!t) return;
+  t.onclick = async () => { try { await loadScript(XLSX_SRC); const ws = XLSX.utils.aoa_to_sheet([BULK_COLS.map(c => c[1]), BULK_COLS.map(c => c[2])]); ws["!cols"] = BULK_COLS.map(() => ({ wch: 18 })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Visits"); XLSX.writeFile(wb, "Nandani Bulk Upload Template.xlsx"); } catch (e) { toast("Template nahi bana — internet check karein"); } };
+  f.onchange = async () => { const file = f.files[0]; f.value = ""; if (file) bulkRead(file); };
+}
+const xDate = v => { if (v instanceof Date && !isNaN(v)) return new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); const s = String(v || "").trim(); let m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0"); m = s.match(/^\d{4}-\d{2}-\d{2}/); return m ? m[0] : today(); };
+async function bulkRead(file) {
+  const out = $("#bOut"); out.innerHTML = '<div class="mute">File padh rahe hain…</div>';
+  try {
+    await loadScript(XLSX_SRC);
+    const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true }); const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "", raw: true });
+    const good = [], bad = [];
+    rows.forEach((r, i) => {
+      const o = {}; for (const h in r) { const k = keyOf(h); if (k && o[k] == null) o[k] = r[h]; }
+      if (!Object.values(o).some(x => String(x).trim())) return;
+      const mob = String(o.mobile || "").replace(/\D/g, "").slice(-10);
+      const lat = parseFloat(o.latitude), lng = parseFloat(o.longitude);
+      let geo = !isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat: +lat.toFixed(6), lng: +lng.toFixed(6), acc: null, t: Date.now(), manual: true } : parseGeo(o.map);
+      const why = [!String(o.applicant || "").trim() && "naam", mob.length !== 10 && "mobile", !geo && "location"].filter(Boolean);
+      if (why.length) { bad.push("Row " + (i + 2) + ": " + why.join(", ") + " missing/galat"); return; }
+      const v = { applicant: String(o.applicant).trim(), mobile: mob, geo, visitDate: xDate(o.visitDate), village: String(o.village || "").trim(), teh: String(o.teh || "").trim(), dist: String(o.dist || "").trim(),
+        bank: String(o.bank || "").trim(), visitType: String(o.visitType || "").trim() || "Fresh", visitBy: String(o.visitBy || "").trim() || cfg().by || "Bulk upload", remarks: String(o.remarks || "").trim(), imported: true };
+      good.push(v);
+    });
+    S.bulk = good;
+    out.innerHTML = '<div><b class="ok">' + good.length + ' sahi rows</b>' + (bad.length ? ' · <b class="bad">' + bad.length + ' chhodi jayengi</b>' : '') + '</div>' +
+      (bad.length ? '<div class="mute" style="max-height:120px;overflow:auto;margin-top:4px">' + bad.slice(0, 50).map(esc).join("<br>") + '</div>' : '') +
+      (good.length ? '<div class="mute" style="margin-top:6px">Pehli rows: ' + good.slice(0, 3).map(v => esc(v.applicant + " (" + v.geo.lat + ", " + v.geo.lng + ")")).join(" · ") + '</div><button class="btn g2 big" id="bGo" style="margin-top:10px">⬆ ' + good.length + ' case server par upload karein</button>' : '');
+    const g = $("#bGo"); if (g) g.onclick = bulkUpload;
+  } catch (e) { out.innerHTML = '<div class="bad">File nahi padh paye: ' + esc(e.message || e) + '</div>'; }
+}
+async function bulkUpload() {
+  const list = S.bulk || [], out = $("#bOut"), btn = $("#bGo"); if (!list.length) return;
+  if (!cfg().url) { toast("Server URL set nahi hai"); return; }
+  btn.disabled = true; let ok = 0, dup = 0, fail = 0;
+  for (let i = 0; i < list.length; i++) {
+    const v = { ...list[i], id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), createdAt: Date.now() };
+    btn.textContent = "Upload ho raha hai… " + (i + 1) + " / " + list.length;
+    if (dupOf(v)) { dup++; continue; }
+    S.list.unshift(v);
+    try {
+      const res = await fetch(cfg().url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "save", key: cfg().key, visit: v }) });
+      const j = await res.json();
+      if (!j.ok) { fail++; S.list = S.list.filter(y => y.id !== v.id); }
+      else if (j.duplicate) { dup++; S.list = S.list.filter(y => y.id !== v.id); }
+      else { ok++; v.synced = true; }
+    } catch (e) { fail++; S.list = S.list.filter(y => y.id !== v.id); }
+  }
+  LS.set("visits", S.list.slice(0, 2000)); S.bulk = [];
+  out.innerHTML = '<div class="ok"><b>✓ ' + ok + ' upload hue</b></div>' + (dup ? '<div class="mute">' + dup + ' pehle se the (same case, same location) — chhod diye</div>' : '') + (fail ? '<div class="bad">' + fail + ' fail hue — internet check karke wahi file dobara daalein (jo ho gaye woh dobara nahi judenge)</div>' : '') + '<a class="btn" href="#map" style="display:inline-block;margin-top:8px;text-decoration:none">🗺 Map par dekhein</a>';
+  fetchAll();
 }
 
 /* ======= boot ======= */
