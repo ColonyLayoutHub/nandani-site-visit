@@ -1,0 +1,58 @@
+rules_version = '2';
+// Nandani Team App — Firestore security rules
+// Paste in Firebase console → Firestore Database → Rules → Publish
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function uref() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(uref()); }
+    function me() { return get(uref()).data; }
+    function active() { return hasProfile() && me().active == true; }
+    function isAdmin() { return active() && me().role == 'admin'; }
+    function isOffice() { return active() && me().role in ['admin', 'office', 'checker']; }
+    function setupDone() { return exists(/databases/$(database)/documents/meta/setup); }
+
+    // one-time first-admin setup flag
+    match /meta/setup {
+      allow read: if true;
+      allow create: if signedIn() && !setupDone()
+        && getAfter(uref()).data.role == 'admin';
+      allow update, delete: if false;
+    }
+
+    // employees
+    match /users/{uid} {
+      allow read: if active() || (signedIn() && request.auth.uid == uid);
+      allow create: if isAdmin()
+        || (signedIn() && request.auth.uid == uid && !setupDone() && request.resource.data.role == 'admin');
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    // valuation cases
+    match /cases/{id} {
+      allow read: if isOffice() || (active() && resource.data.assignedTo == request.auth.uid);
+      allow create: if isOffice();
+      allow update: if isOffice()
+        || (active() && resource.data.assignedTo == request.auth.uid
+            && request.resource.data.assignedTo == resource.data.assignedTo
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['visit', 'photos', 'reached', 'km', 'status', 'submittedAt', 'updatedAt', 'history'])
+            && request.resource.data.status in ['assigned', 'returned', 'visited']
+            && resource.data.status in ['assigned', 'returned', 'visited']);
+      allow delete: if isAdmin();
+    }
+
+    // daily km trips: id = <uid>_<YYYY-MM-DD>
+    match /trips/{tid} {
+      allow read: if isOffice() || (active() && resource.data.uid == request.auth.uid);
+      allow create: if active() && request.resource.data.uid == request.auth.uid
+        && tid == request.auth.uid + '_' + request.resource.data.date;
+      allow update: if isAdmin()
+        || (active() && resource.data.uid == request.auth.uid
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.date == resource.data.date);
+      allow delete: if isAdmin();
+    }
+  }
+}

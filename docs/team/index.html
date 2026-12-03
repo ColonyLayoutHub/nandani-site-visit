@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b2a4a">
+<title>Nandani Team — Login</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="hbar"><div class="brand"><b>NANDANI ASSOCIATES</b><small>Team App · Admin + Field</small></div></div></header>
+<div class="login" id="box"><div class="card muted">Loading…</div></div>
+<script type="module">
+import { CONFIG, configured, auth, db, fb, $, esc, idToEmail, toast } from "./core.js";
+const box = $("#box");
+if (!configured) {
+  box.innerHTML = '<div class="card"><h2 style="margin-top:0">Setup needed</h2><p>Firebase settings are not filled yet. Open <b>docs/team/config.js</b> and follow <b>firebase/SETUP.md</b> in the GitHub repo.</p></div>';
+} else start();
+
+async function start() {
+  if (new URLSearchParams(location.search).get("blocked")) toast("Your ID is disabled or not set up. Contact admin.", 5000);
+  let setupDone = true;
+  try { setupDone = (await fb.getDoc(fb.doc(db, "meta", "setup"))).exists(); } catch (e) { setupDone = true; }
+  const unsub = fb.onAuthStateChanged(auth, async u => {
+    if (u && setupDone) {
+      const s = await fb.getDoc(fb.doc(db, "users", u.uid)).catch(() => null);
+      const p = s && s.exists() ? s.data() : null;
+      if (p && p.active !== false) { unsub(); location.href = p.role === "field" ? "field.html" : "admin.html"; return; }
+      await fb.signOut(auth);
+    }
+    setupDone ? showLogin() : showSetup();
+  });
+}
+function showLogin() {
+  box.innerHTML = '<div class="card"><h2 style="margin-top:0">Login</h2><form id="lf"><div class="f"><label>Employee ID</label><input id="id" autocomplete="username" autocapitalize="none" required placeholder="e.g. emp001"></div><div class="f" style="margin-top:10px"><label>Password</label><input id="pw" type="password" autocomplete="current-password" required></div><button class="btn big" style="margin-top:14px">Login</button></form><p class="muted small">Password bhool gaye? Admin se naya password set karwayein.</p></div>';
+  $("#lf").onsubmit = async e => {
+    e.preventDefault(); const b = e.submitter || $("#lf button"); b.disabled = true;
+    try { await fb.signInWithEmailAndPassword(auth, idToEmail($("#id").value), $("#pw").value); }
+    catch (err) { b.disabled = false; toast(/invalid|wrong|not-found|credential/.test(err.code) ? "Wrong ID or password" : "Login failed: " + err.code, 4000); }
+  };
+}
+function showSetup() {
+  box.innerHTML = '<div class="card"><h2 style="margin-top:0">First-time setup</h2><p class="muted">Create the main Admin login. After this, the admin creates all other employee IDs from the Admin panel.</p><form id="sf" class="grid" style="grid-template-columns:1fr">'+
+  '<div class="f"><label>Admin ID</label><input id="sid" required value="admin"></div><div class="f"><label>Your name</label><input id="snm" required></div><div class="f"><label>Mobile</label><input id="smb" type="tel"></div><div class="f"><label>Password (min 6)</label><input id="spw" type="password" minlength="6" required></div><button class="btn g big">Create Admin</button></form></div>';
+  $("#sf").onsubmit = async e => {
+    e.preventDefault(); const id = $("#sid").value.trim().toLowerCase();
+    try {
+      const cred = await fb.createUserWithEmailAndPassword(auth, idToEmail(id), $("#spw").value);
+      const b = fb.writeBatch(db);
+      b.set(fb.doc(db, "users", cred.user.uid), { empId: id, name: $("#snm").value.trim(), mobile: $("#smb").value.trim(), role: "admin", active: true, base: null, taRate: CONFIG.defaultTaRate, createdAt: Date.now() });
+      b.set(fb.doc(db, "meta", "setup"), { done: true, by: cred.user.uid, at: Date.now() });
+      await b.commit(); location.href = "admin.html";
+    } catch (err) { toast("Setup failed: " + (err.code || err.message), 5000); }
+  };
+}
+</script>
+</body>
+</html>
