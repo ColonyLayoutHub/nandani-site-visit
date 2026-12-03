@@ -127,7 +127,7 @@ function render() {
   const app = $("#app");
   if (S.view === "new") { app.innerHTML = vNew(); bindNew(); if (!S.geo) getGeo(); }
   if (S.view === "view") { const id = location.hash.slice(3); S.current = S.list.find(v => v.id === id); app.innerHTML = vView(S.current); }
-  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="kml">⬇ KML (Google My Maps)</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke visit dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
+  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="kml">⬇ KML (Google My Maps)</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke case dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
   if (S.view === "list") { app.innerHTML = vList(); }
   if (S.view === "set") { app.innerHTML = vSet(); }
   $$(".bar").forEach(b => b.remove());
@@ -349,7 +349,7 @@ function filtered() { const f = ($("#mf") || {}).value || "all", now = Date.now(
 function drawMarkers() {
   if (!S.map) return; S.layer.clearLayers(); const L2 = filtered(); const pts = [];
   L2.forEach(v => { const c = v.server || v.synced ? "#1b2a4a" : "#e8772e"; pts.push([v.geo.lat, v.geo.lng]);
-    const div = document.createElement("div"); div.innerHTML = '<b>' + esc(v.applicant) + '</b><br>' + esc(v.mobile) + '<br>' + esc([v.village, v.teh].filter(Boolean).join(", ")) + '<br>' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '<br><a href="#v-' + esc(v.id) + '">View / PDF</a> · <a target="_blank" href="' + gmap(v.geo) + '">Google Maps</a>';
+    const div = document.createElement("div"); div.innerHTML = '<b>' + esc(v.applicant) + '</b><br>' + esc(v.mobile) + '<br>' + esc([v.village, v.teh].filter(Boolean).join(", ")) + '<br>' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '<br><a target="_blank" href="' + gmap(v.geo) + '">Google Maps</a>';
     L.circleMarker([v.geo.lat, v.geo.lng], { radius: 8, color: "#fff", weight: 2, fillColor: c, fillOpacity: .95 }).bindPopup(div).addTo(S.layer); });
   if (pts.length) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
 }
