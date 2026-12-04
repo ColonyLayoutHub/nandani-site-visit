@@ -117,12 +117,13 @@ const FROWS = [["bua", "Built-up size (sqft)"], ["struct", "Type of Structure", 
 /* ======= state ======= */
 const ADMIN = /[?&]admin=1/.test(location.search);
 const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const canEdit = v => !!v && (ADMIN || (!!cfg().by && norm(v.visitBy) === norm(cfg().by)));
 const mine = v => ADMIN || (cfg().by && norm(v.visitBy) === norm(cfg().by));
 const S = { view: "new", geo: null, geoErr: "", list: LS.get("visits", []), current: null, map: null, layer: null, draft: LS.get("draft", {}) };
 
 /* ======= routing ======= */
 window.addEventListener("hashchange", route);
-function route() { const h = location.hash.slice(1); S.view = h.startsWith("v-") ? "view" : (["new", "map", "list", "set"].includes(h) ? h : "new"); render(); window.scrollTo(0, 0); }
+function route() { const h = location.hash.slice(1); S.view = h.startsWith("v-") ? "view" : (["new", "map", "list", "set"].includes(h) ? h : "new"); if (S.edit && S.view !== "new") endEdit(); render(); window.scrollTo(0, 0); }
 function render() {
   const pend = S.list.filter(v => !v.server && !v.synced && mine(v)).length;
   if (S.view !== "map") stopLive();
@@ -135,8 +136,8 @@ function render() {
   if (S.view === "list") { app.innerHTML = vList(); }
   if (S.view === "set") { app.innerHTML = vSet(); }
   $$(".bar").forEach(b => b.remove());
-  if (S.view === "new") document.body.insertAdjacentHTML("beforeend", '<div class="bar"><div class="in"><button class="btn gh" id="clr">Clear</button><button class="btn g2 big" id="sub" style="flex:1">✔ Submit &amp; make PDF</button></div></div>');
-  if (S.view === "view" && S.current) document.body.insertAdjacentHTML("beforeend", '<div class="bar"><div class="in"><button class="btn o big" id="pdf" style="flex:1">⬇ PDF</button><button class="btn big" id="share" style="flex:1">📤 Share PDF</button></div></div>');
+  if (S.view === "new") document.body.insertAdjacentHTML("beforeend", '<div class="bar"><div class="in"><button class="btn gh" id="clr">' + (S.edit ? 'Cancel' : 'Clear') + '</button><button class="btn g2 big" id="sub" style="flex:1">' + (S.edit ? '✔ Update visit' : '✔ Submit &amp; make PDF') + '</button></div></div>');
+  if (S.view === "view" && S.current) document.body.insertAdjacentHTML("beforeend", '<div class="bar"><div class="in">' + (canEdit(S.current) ? '<button class="btn gh big" id="edit">✏ Edit</button>' : '') + '<button class="btn o big" id="pdf" style="flex:1">⬇ PDF</button><button class="btn big" id="share" style="flex:1">📤 Share PDF</button></div></div>');
 }
 
 /* ======= geo ======= */
@@ -198,7 +199,7 @@ function inp(k, l, t, req, dep) {
   return '<div class="f' + (t === "area" ? " w" : "") + '"' + (dep ? ' data-dep="' + dep + '"' : '') + '><label>' + esc(l) + (req ? " <i>*</i>" : "") + '</label>' + x + '</div>';
 }
 function vNew() {
-  let h = '<div class="card"><h2>Geo-tag</h2><div class="geo" id="geo"></div><div class="f" style="margin-top:10px"><label>Manual geo-tag (lat, long ya Google Maps link) — bhara ho to yahi save hoga</label><input data-k="geoManual" id="mgeo" placeholder="e.g. 24.0734, 75.0693" value="' + esc(S.draft.geoManual || "") + '"><div id="mgeoMsg" class="mute"></div></div></div>';
+  let h = (S.edit ? '<div class="card" style="border:2px solid #e8772e"><b>✏ Edit ho raha hai:</b> ' + esc(S.draft.applicant || "") + ' <span class="mute">(' + esc(S.edit.id) + ')</span><div class="mute">Badlav karke neeche "Update visit" dabayein. Cancel se kuch nahi badlega.</div></div>' : '') + '<div class="card"><h2>Geo-tag</h2><div class="geo" id="geo"></div><div class="f" style="margin-top:10px"><label>Manual geo-tag (lat, long ya Google Maps link) — bhara ho to yahi save hoga</label><input data-k="geoManual" id="mgeo" placeholder="e.g. 24.0734, 75.0693" value="' + esc(S.draft.geoManual || "") + '"><div id="mgeoMsg" class="mute"></div></div></div>';
   SECS.forEach(s => {
     h += '<div class="card"><h2>' + esc(s.t) + '</h2>';
     if (s.f) h += '<div class="g">' + s.f.map(f => inp(f[0], f[1], f[2], f[3], f[4])).join("") + '</div>';
@@ -230,7 +231,7 @@ function collect() {
   return o;
 }
 function deps() { $$("[data-dep]").forEach(el => { el.style.display = ($('[data-k="' + el.dataset.dep + '"]') || {}).value === "Yes" ? "" : "none"; }); }
-function saveDraft() { if (S.view !== "new") return; S.draft = collect(); LS.set("draft", S.draft); }
+function saveDraft() { if (S.view !== "new") return; S.draft = collect(); if (!S.edit) LS.set("draft", S.draft); }
 function bindNew() {
   paintGeo();
   const app = $("#app");
@@ -238,7 +239,7 @@ function bindNew() {
   app.onchange = e => { const k = e.target.dataset.k || ""; if (/^risk\..+\.type$/.test(k)) { const row = e.target.closest(".rk"), t = e.target.value; row.querySelector("[data-k$='.name']").style.display = t === "Other" ? "" : "none"; row.querySelector("[data-k$='.note']").style.display = t && t !== "No risk" ? "" : "none"; } deps(); saveDraft(); };
   app.onclick = e => { if (e.target.id === "addFloor") { $("#floors").insertAdjacentHTML("beforeend", floorRow("f" + Date.now().toString(36), {})); $("#floors").lastElementChild.querySelector("select").focus(); saveDraft(); } if (e.target.id === "addRisk") { $("#risks").insertAdjacentHTML("beforeend", riskRow("c" + Date.now().toString(36), {})); $("#risks").lastElementChild.querySelector("input").focus(); saveDraft(); } if (e.target.dataset.del != null) { (e.target.closest(".flb") || e.target.closest(".row")).remove(); saveDraft(); } };
   deps();
-  setTimeout(() => { $("#sub").onclick = submit; $("#clr").onclick = () => { if (!confirm("Form saaf karein?")) return; S.draft = {}; LS.set("draft", {}); S.geo = null; render(); }; });
+  setTimeout(() => { $("#sub").onclick = submit; $("#clr").onclick = () => { if (S.edit) { const id = S.edit.id; endEdit(); location.hash = "v-" + id; return; } if (!confirm("Form saaf karein?")) return; S.draft = {}; LS.set("draft", {}); S.geo = null; render(); }; });
 }
 async function submit() {
   const d = collect();
@@ -251,8 +252,21 @@ async function submit() {
   if (!/^\d{10}$/.test(d.mobile || "")) miss.push("10 digit mobile");
   if (!d.visitBy) miss.push("visit done by");
   if (miss.length) { toast("Bharna baaki: " + miss.join(", "), 4500); return; }
-  LS.set("by", d.visitBy);
   d.fl = floorsOf(d); delete d.flr;
+  if (S.edit) {
+    const E = S.edit, old = S.list.find(y => y.id === E.id) || {};
+    if (!canEdit(old)) { toast("Ye visit sirf submit karne wala ya admin edit kar sakta hai", 5000); return; }
+    const u = { ...d, id: E.id, geo, geoAuto: old.geoAuto || null, createdAt: old.createdAt || old.savedAt || Date.now(), editedAt: Date.now(), editedBy: cfg().by || (ADMIN ? "Admin" : d.visitBy), plotArea: d.plotArea || lw(d) || "", _upd: true };
+    delete u.server; delete u.synced; delete u.savedAt;
+    const dup = dupOf(u);
+    if (dup) { toast("Is location par ye case (" + dup.applicant + ") pehle se hai — update nahi hua", 5500); return; }
+    S.list = S.list.map(y => y.id === E.id ? u : y); LS.set("visits", S.list.slice(0, 2000));
+    endEdit(); location.hash = "v-" + u.id;
+    const r = await push(u);
+    toast(r ? "Visit update ho gaya ✓" : "Internet/server nahi — phone mein update save hai, baad mein apne aap jayega", 4500);
+    return;
+  }
+  LS.set("by", d.visitBy);
   const v = { ...d, id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), geo, geoAuto: man && S.geo ? S.geo : null, createdAt: Date.now(), plotArea: d.plotArea || lw(d) || "" };
   const dup = dupOf(v);
   if (dup) { toast("Ye case (" + dup.applicant + ") isi location par pehle se save hai — dobara entry nahi hogi", 5500); location.hash = "v-" + dup.id; return; }
@@ -263,14 +277,25 @@ async function submit() {
   toast(r ? "Server par save ho gaya ✓" : "Internet/server nahi — phone mein save hai, baad mein apne aap jayega", 4500);
 }
 
+function startEdit(v) {
+  if (!canEdit(v)) { toast("Ye visit sirf submit karne wala ya admin edit kar sakta hai", 5000); return; }
+  const d = JSON.parse(JSON.stringify(v)); const flr = {}; let n = 0;
+  Object.entries(d.fl || {}).forEach(([fl, r]) => { flr["f" + (n++)] = { floor: fl, ...r }; });
+  d.flr = flr; delete d.fl;
+  d.geoManual = d.geo && d.geo.lat ? d.geo.lat + ", " + d.geo.lng : "";
+  ["id", "server", "synced", "savedAt", "createdAt", "_upd", "geo", "geoAuto", "editedAt", "editedBy"].forEach(k => delete d[k]);
+  S.edit = { id: v.id }; S.draft = d; S.geo = null; location.hash = "new";
+}
+function endEdit() { S.edit = null; S.draft = LS.get("draft", {}); S.geo = null; }
+
 /* ======= server ======= */
 async function push(v) {
   const c = cfg(); if (!c.url) return false;
   try {
-    const res = await fetch(c.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "save", key: c.key, visit: v }) });
-    const j = await res.json(); if (!j.ok) { toast("Server: " + j.error, 5000); return false; }
+    const res = await fetch(c.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: v._upd ? "update" : "save", key: c.key, by: c.by, akey: ADMIN ? LS.get("akey", "") : "", visit: v }) });
+    const j = await res.json(); if (!j.ok) { toast("Server: " + j.error, 5000); if (j.denied) { const x = S.list.find(y => y.id === v.id); if (x) { delete x._upd; x.synced = true; LS.set("visits", S.list); fetchAll(); } } return false; }
     if (j.duplicate && j.existing && j.existing !== v.id) { S.list = S.list.filter(y => y.id !== v.id); LS.set("visits", S.list); toast("Ye case isi location par server par pehle se hai — dobara entry nahi hui", 5500); if (location.hash === "#v-" + v.id) location.hash = "v-" + j.existing; fetchAll(); return true; }
-    const x = S.list.find(y => y.id === v.id); if (x) { x.synced = true; LS.set("visits", S.list); }
+    const x = S.list.find(y => y.id === v.id); if (x) { x.synced = true; delete x._upd; LS.set("visits", S.list); }
     return true;
   } catch (e) { return false; }
 }
@@ -281,7 +306,8 @@ async function fetchAll() {
     const r = await fetch(c.url + (c.url.includes("?") ? "&" : "?") + "action=list&key=" + encodeURIComponent(c.key)); const j = await r.json();
     if (!j.ok) { toast("Server: " + j.error); return; }
     const local = S.list.filter(v => !v.synced && !v.server); const ids = new Set(j.rows.map(v => v.id));
-    S.list = local.filter(v => !ids.has(v.id)).concat(j.rows.sort((a, b) => (b.createdAt || b.savedAt || 0) - (a.createdAt || a.savedAt || 0)));
+    const upd = new Set(local.filter(v => v._upd).map(v => v.id));
+    S.list = local.filter(v => v._upd || !ids.has(v.id)).concat(j.rows.filter(v => !upd.has(v.id)).sort((a, b) => (b.createdAt || b.savedAt || 0) - (a.createdAt || a.savedAt || 0)));
     LS.set("visits", S.list.slice(0, 2000));
     if (S.view === "map") drawMarkers(); if (S.view === "list") render();
   } catch (e) { }
@@ -307,8 +333,8 @@ function vView(v) {
     if (s.floors) b += cols.length ? '<table style="margin-top:4px"><tr><th>Floor</th>' + cols.map(c => '<th>' + c + '</th>').join("") + '</tr>' + FROWS.map(([rk, rl]) => '<tr><td class="k">' + rl + '</td>' + cols.map(c => '<td>' + V((fl[c] || {})[rk]) + '</td>').join("") + '</tr>').join("") + '</table>' : '<table style="margin-top:4px"><tr><td>Built-up: ' + V("Not applicable / not filled") + '</td></tr></table>';
     h += sec(s.t, b);
   });
-  h += '<div class="blk"><div class="ft"><div>Visit done by: ' + V(v.visitBy) + '</div><div>Bank: ' + V(v.bank) + '</div><div>Visit type: ' + V(v.visitType) + '</div></div></div></div></div>';
-  setTimeout(() => { const p = $("#pdf"), s = $("#share"); if (p) p.onclick = () => makePdf(v, false); if (s) s.onclick = () => makePdf(v, true); });
+  h += '<div class="blk"><div class="ft"><div>Visit done by: ' + V(v.visitBy) + '</div><div>Bank: ' + V(v.bank) + '</div><div>Visit type: ' + V(v.visitType) + '</div>' + (v.editedAt ? '<div>Edited: ' + V((v.editedBy || "") + " · " + fmtD(new Date(v.editedAt).toISOString().slice(0, 10))) + '</div>' : '') + '</div></div></div></div>';
+  setTimeout(() => { const p = $("#pdf"), s = $("#share"); if (p) p.onclick = () => makePdf(v, false); const ed = $("#edit"); if (ed) ed.onclick = () => startEdit(v); if (s) s.onclick = () => makePdf(v, true); });
   return h;
 }
 const pdfName = v => ((v.applicant || "Visit") + " " + fmtD(v.visitDate)).replace(/[^\p{L}\p{N} ()._-]/gu, "").trim() + ".pdf";
@@ -384,9 +410,9 @@ function kml() {
 /* ======= settings ======= */
 function vSet() {
   const c = cfg();
-  setTimeout(() => { $("#ss").onclick = async () => { LS.set("srv", $("#su").value.trim()); LS.set("key", $("#sk").value.trim()); LS.set("by", $("#sb").value.trim()); toast("Saved — test kar rahe hain…"); try { const r = await fetch($("#su").value.trim() + "?key=" + encodeURIComponent($("#sk").value.trim())); const j = await r.json(); toast(j.ok ? "Server OK ✓" : "Server: " + j.error, 5000); if (j.ok) syncPending(); } catch (e) { toast("Server se connect nahi hua — URL check karein", 5000); } }; });
+  setTimeout(() => { $("#ss").onclick = async () => { LS.set("srv", $("#su").value.trim()); LS.set("key", $("#sk").value.trim()); LS.set("by", $("#sb").value.trim()); if ($("#sak")) LS.set("akey", $("#sak").value.trim()); toast("Saved — test kar rahe hain…"); try { const r = await fetch($("#su").value.trim() + "?key=" + encodeURIComponent($("#sk").value.trim())); const j = await r.json(); toast(j.ok ? "Server OK ✓" : "Server: " + j.error, 5000); if (j.ok) syncPending(); } catch (e) { toast("Server se connect nahi hua — URL check karein", 5000); } }; });
   if (ADMIN) setTimeout(bindBulk);
-  return (ADMIN ? bulkCard() : "") + '<div class="card"><h2>Settings (is phone ke liye)</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Server URL (Apps Script /exec)</label><input id="su" value="' + esc(c.url) + '" placeholder="https://script.google.com/macros/s/…/exec"></div><div class="f"><label>Team key</label><input id="sk" value="' + esc(c.key) + '"></div><div class="f"><label>Mera naam (Visit done by)</label><input id="sb" value="' + esc(c.by) + '"></div><button class="btn g2 big" id="ss">Save &amp; test</button></div></div>' +
+  return (ADMIN ? bulkCard() : "") + '<div class="card"><h2>Settings (is phone ke liye)</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Server URL (Apps Script /exec)</label><input id="su" value="' + esc(c.url) + '" placeholder="https://script.google.com/macros/s/…/exec"></div><div class="f"><label>Team key</label><input id="sk" value="' + esc(c.key) + '"></div><div class="f"><label>Mera naam (Visit done by)</label><input id="sb" value="' + esc(c.by) + '"></div>' + (ADMIN ? '<div class="f"><label>Admin key (sabki visit edit karne ke liye)</label><input id="sak" value="' + esc(LS.get("akey", "")) + '"></div>' : '') + '<button class="btn g2 big" id="ss">Save &amp; test</button></div></div>' +
     '<div class="card mute">Phone mein abhi ' + S.list.length + ' visit, ' + S.list.filter(v => !v.server && !v.synced).length + ' pending. Location ke liye Chrome → ⋮ → Settings → Site settings → Location → Allow.</div>';
 }
 

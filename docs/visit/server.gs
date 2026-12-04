@@ -10,6 +10,7 @@
  * A Google Sheet named "Nandani Visit Log" is created in your Drive on the first visit.
  */
 var TEAM_KEY = 'nandani-2026';
+var ADMIN_KEY = 'nandani-admin-2026';   // admin app → Settings → Admin key (koi bhi visit edit kar sake)
 
 var HEAD = ['Visit ID', 'Saved at', 'Visit date', 'Applicant', 'Mobile', 'Latitude', 'Longitude', 'Accuracy (m)',
   'Village', 'Tehsil', 'District', 'Bank', 'Visit type', 'Geo source', 'Visit by', 'Google Map', 'Full data (JSON)'];
@@ -39,6 +40,7 @@ function doPost(e) {
     var b = JSON.parse(e.postData.contents);
     if (b.key !== TEAM_KEY) return out_({ ok: false, error: 'Team key galat hai' });
     if (b.action === 'save') return out_(save_(b.visit || {}));
+    if (b.action === 'update') return out_(update_(b.visit || {}, b.by, b.akey));
     return out_({ ok: false, error: 'unknown action' });
   } catch (err) { return out_({ ok: false, error: String(err) }); }
 }
@@ -57,6 +59,26 @@ function save_(v) {
       v.village || '', v.teh || '', v.dist || '', v.bank || '', v.visitType || '', g.manual ? 'Manual' : 'Auto GPS', v.visitBy || '',
       g.lat ? 'https://www.google.com/maps?q=' + g.lat + ',' + g.lng : '', JSON.stringify(v)]);
     return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+function update_(v, by, akey) {
+  if (!v.id || !v.applicant || !v.mobile) return { ok: false, error: 'Applicant, mobile required' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = sheet_();
+    var found = sh.getRange('A:A').createTextFinder(v.id).matchEntireCell(true).findNext();
+    if (!found) { lock.releaseLock(); delete v._upd; return save_(v); }   // edit of a visit never saved yet
+    var row = found.getRow(), old = {};
+    try { old = JSON.parse(sh.getRange(row, 17).getValue()); } catch (e) { old = {}; }
+    var nm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+    var isAdmin = akey && akey === ADMIN_KEY;
+    if (!isAdmin && (!nm(by) || nm(by) !== nm(old.visitBy))) return { ok: false, denied: true, error: 'Ye visit sirf submit karne wala ya admin edit kar sakta hai' };
+    var g = v.geo || {}; delete v._upd;
+    sh.getRange(row, 3, 1, 15).setValues([[v.visitDate || '', v.applicant, "'" + v.mobile, g.lat || '', g.lng || '', g.acc || '',
+      v.village || '', v.teh || '', v.dist || '', v.bank || '', v.visitType || '', g.manual ? 'Manual' : 'Auto GPS', v.visitBy || '',
+      g.lat ? 'https://www.google.com/maps?q=' + g.lat + ',' + g.lng : '', JSON.stringify(v)]]);
+    return { ok: true, updated: true };
   } finally { lock.releaseLock(); }
 }
 
