@@ -354,7 +354,7 @@ function filtered() { const f = ($("#mf") || {}).value || "all", now = Date.now(
 function drawMarkers() {
   if (!S.map) return; S.layer.clearLayers(); const L2 = filtered(); const pts = [];
   L2.forEach(v => { const c = v.server || v.synced ? "#1b2a4a" : "#e8772e"; pts.push([v.geo.lat, v.geo.lng]);
-    const div = document.createElement("div"); div.innerHTML = '<b>' + esc(v.applicant) + '</b><br>' + esc(v.mobile) + '<br>' + esc([v.village, v.teh].filter(Boolean).join(", ")) + '<br>' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '<br><a target="_blank" href="' + gmap(v.geo) + '">Google Maps</a>';
+    const div = document.createElement("div"); div.innerHTML = '<b>' + esc(v.applicant) + '</b><br>' + (v.bank ? '<span style="color:#e8772e;font-weight:600">' + esc(v.bank) + '</span><br>' : '') + esc(v.mobile) + '<br>' + esc([v.village, v.teh].filter(Boolean).join(", ")) + '<br>' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '<br><a target="_blank" href="' + gmap(v.geo) + '">Google Maps</a>';
     L.circleMarker([v.geo.lat, v.geo.lng], { radius: 8, color: "#fff", weight: 2, fillColor: c, fillOpacity: .95 }).bindPopup(div).addTo(S.layer); });
   if (pts.length && !S.follow) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
   if (S.map) S.map.once("dragstart", () => { S.follow = false; });
