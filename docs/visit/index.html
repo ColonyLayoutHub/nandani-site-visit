@@ -130,7 +130,7 @@ function render() {
   $("#nav").innerHTML = [["new", "➕ New visit"], ["map", "🗺 Map"], ["list", (ADMIN ? "📋 All visits" : "📋 My visits") + (pend ? " (" + pend + " pending)" : "")], ["set", "⚙"]].map(t => '<a href="#' + t[0] + '" class="' + (S.view === t[0] ? "on" : "") + '">' + t[1] + '</a>').join("");
   $("#net").textContent = navigator.onLine ? "" : "Offline";
   const app = $("#app");
-  if (S.view === "new") { app.innerHTML = vNew(); bindNew(); if (!S.geo) getGeo(); }
+  if (S.view === "new") { app.innerHTML = vNew(); bindNew(); if (!S.geo && !S.edit) getGeo(); }
   if (S.view === "view") { const id = location.hash.slice(3); S.current = S.list.find(v => v.id === id); app.innerHTML = vView(S.current); }
   if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Meri location</button>' + (ADMIN ? '<button class="btn gh" id="kml">⬇ KML</button>' : '') + '</div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke case dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
   if (S.view === "list") { app.innerHTML = vList(); }
@@ -166,6 +166,7 @@ function helpBox(kind) {
 }
 function paintGeo(msg) {
   const el = $("#geo"); if (!el) return; const g = S.geo;
+  if (g && g.saved) { el.innerHTML = '<div class="d"><b class="ok">📍 ' + g.lat + ', ' + g.lng + '</b><br>Pehle save ki hui location — edit me apne aap nahi badlegi · <a target="_blank" href="' + gmap(g) + '">Google Map</a></div><button class="btn gh" id="geoBtn">📍 Nayi location lo</button>'; $("#geoBtn").onclick = () => { if (confirm("Abhi wali GPS location se badalni hai?")) getGeo(true); }; return; }
   el.innerHTML = '<div class="d">' + (g ? '<b class="ok">📍 ' + g.lat + ', ' + g.lng + '</b><br>Accuracy ±' + g.acc + ' m · ' + new Date(g.t).toLocaleTimeString("en-IN") + ' · <a target="_blank" href="' + gmap(g) + '">Google Map</a>' + (g.acc > 50 ? '<br><span class="bad">Accuracy kam hai — 10 sec ruk kar dobara lein</span>' : '') : (msg ? esc(msg) : '<span class="bad">' + esc(S.geoErr || "Location nahi li") + '</span>')) + '</div><button class="btn o" id="geoBtn">' + (g ? "↻ Again" : "📍 Get location") + '</button>';
   $("#geoBtn").onclick = () => getGeo(true);
 }
@@ -249,7 +250,7 @@ async function submit() {
   const miss = [];
   const man = parseGeo(d.geoManual);
   if (d.geoManual && !man) { toast("Manual geo-tag galat hai — aise likhein: 24.0734, 75.0693", 5000); return; }
-  const geo = man || S.geo;
+  let geo = man || S.geo; if (geo && geo.saved) { geo = { ...geo }; delete geo.saved; }
   if (!geo) miss.push("location (auto ya manual)");
   if (!d.applicant) miss.push("applicant name");
   if (!/^\d{10}$/.test(d.mobile || "")) miss.push("10 digit mobile");
@@ -285,9 +286,9 @@ function startEdit(v) {
   const d = JSON.parse(JSON.stringify(v)); const flr = {}; let n = 0;
   Object.entries(d.fl || {}).forEach(([fl, r]) => { flr["f" + (n++)] = { floor: flBase(fl), ...r }; });
   d.flr = flr; delete d.fl;
-  d.geoManual = d.geo && d.geo.lat ? d.geo.lat + ", " + d.geo.lng : "";
+  d.geoManual = "";
   ["id", "server", "synced", "savedAt", "createdAt", "_upd", "geo", "geoAuto", "editedAt", "editedBy"].forEach(k => delete d[k]);
-  S.edit = { id: v.id }; S.draft = d; S.geo = null; location.hash = "new";
+  S.edit = { id: v.id }; S.draft = d; S.geo = v.geo && v.geo.lat ? { ...v.geo, saved: true } : null; location.hash = "new";
 }
 function endEdit() { S.edit = null; S.draft = LS.get("draft", {}); S.geo = null; }
 
