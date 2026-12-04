@@ -132,7 +132,7 @@ function render() {
   const app = $("#app");
   if (S.view === "new") { app.innerHTML = vNew(); bindNew(); if (!S.geo && !S.edit) getGeo(); }
   if (S.view === "view") { const id = location.hash.slice(3); S.current = S.list.find(v => v.id === id); app.innerHTML = vView(S.current); }
-  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Live location</button>' + (ADMIN ? '<button class="btn gh" id="kml">⬇ KML</button>' : '') + '</div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke case dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
+  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Live location</button>' + (ADMIN ? '<button class="btn gh" id="kml">⬇ KML</button>' : '') + '</div><div class="row" style="margin-bottom:8px;gap:6px"><input id="gs" placeholder="Geo tag (22.7196, 75.8577) ya naam / mobile" style="flex:1;min-width:0"><button class="btn" id="gsb">🔍 Search</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke case dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
   if (S.view === "list") { app.innerHTML = vList(); }
   if (S.view === "set") { app.innerHTML = vSet(); }
   $$(".bar").forEach(b => b.remove());
@@ -374,10 +374,29 @@ function vList() {
 function drawMap() {
   if (!window.L) { $("#map").innerHTML = '<div style="padding:20px">Map load nahi hua — internet check karein.</div>'; return; }
   S.map = L.map("map").setView([24.07, 75.07], 9);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(S.map);
+  const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
+  const sat = L.layerGroup([L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery © Esri" }),
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 })]);
+  osm.addTo(S.map); L.control.layers({ "🗺 Map": osm, "🛰 Satellite": sat }, null, { position: "topright", collapsed: false }).addTo(S.map);
+  $("#gsb").onclick = geoSearch; $("#gs").onkeydown = e => { if (e.key === "Enter") geoSearch(); };
   S.layer = L.layerGroup().addTo(S.map);
   $("#mf").onchange = drawMarkers; if ($("#kml")) $("#kml").onclick = kml; $("#me").onclick = startLive;
   drawMarkers(); fetchAll();
+}
+function geoSearch() {
+  const q = ($("#gs").value || "").trim(); if (!q || !S.map) return;
+  const m = q.match(/(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)/);
+  let ll = null;
+  if (m && /^[\d\s.,\-+°NESWnesw]+$/.test(q)) { const a = +m[1], b = +m[2]; if (Math.abs(a) <= 90 && Math.abs(b) <= 180) ll = [a, b]; }
+  if (!ll) { const ml = q.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || q.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/); if (ml) ll = [+ml[1], +ml[2]]; }
+  if (ll) {
+    if (S.sPin) S.sPin.remove();
+    S.sPin = L.marker(ll).addTo(S.map).bindPopup("📍 " + ll[0].toFixed(6) + ", " + ll[1].toFixed(6) + '<br><a target="_blank" href="https://www.google.com/maps?q=' + ll[0] + ',' + ll[1] + '">Google Maps me kholein</a>').openPopup();
+    S.follow = true; S.map.setView(ll, 18); return;
+  }
+  const t = q.toLowerCase(), hit = filtered().filter(v => [v.applicant, v.mobile, v.village, v.bank, v.teh].some(x => String(x || "").toLowerCase().includes(t)));
+  if (!hit.length) { toast("Kuch nahi mila"); return; }
+  S.follow = true; S.map.fitBounds(hit.map(v => [v.geo.lat, v.geo.lng]), { padding: [40, 40], maxZoom: 17 }); toast(hit.length + " visit mili");
 }
 function filtered() { const f = ($("#mf") || {}).value || "all", now = Date.now(); return S.list.filter(v => v.geo && v.geo.lat && (f === "all" || (f === "today" ? v.visitDate === today() : now - new Date(v.visitDate || v.createdAt).getTime() <= +f * 864e5))); }
 function drawMarkers() {
