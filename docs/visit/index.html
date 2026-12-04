@@ -192,7 +192,7 @@ function inp(k, l, t, req, dep) {
   const v = S.draft[k] != null ? S.draft[k] : "";
   let x;
   if (k === "bank") x = '<input data-k="bank" list="bankList" placeholder="e.g. InCred / Cred (list ya type)" value="' + esc(v) + '"><datalist id="bankList">' + BANKS.filter(b => b !== "Other").map(b => '<option value="' + esc(b) + '">').join("") + '</datalist>';
-  else if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value="">— chunein —</option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
+  else if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value="">— Select —</option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
   else if (t === "area") x = '<textarea data-k="' + k + '"' + ph(k) + '>' + esc(v) + '</textarea>';
   else x = '<input data-k="' + k + '" type="' + (t === "num" ? "number" : t === "tel" ? "tel" : "text") + '"' + (t === "num" ? ' inputmode="decimal" step="any"' : '') + (t === "tel" ? ' inputmode="numeric" maxlength="10"' : '') + ph(k) + ' value="' + esc(v) + '">';
   return '<div class="f' + (t === "area" ? " w" : "") + '"' + (dep ? ' data-dep="' + dep + '"' : '') + '><label>' + esc(l) + (req ? " <i>*</i>" : "") + '</label>' + x + '</div>';
@@ -213,14 +213,14 @@ function riskRow(k, r) {
   const st = "border:1px solid #cfd6e4;border-radius:8px;padding:8px;min-height:40px;background:#fff";
   const opts = ["No risk"].concat(SECS.find(x => x.risk).risk.map(x => x[1]), ["Other"]);
   const t = r.type || "";
-  return '<div class="row rk" style="border-bottom:1px solid var(--line);padding:6px 0"><select data-k="risk.' + k + '.type" style="' + st + ';flex:1;min-width:150px"><option value="">Type of risk…</option>' + opts.map(o => '<option' + (o === t ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>' +
+  return '<div class="row rk" style="border-bottom:1px solid var(--line);padding:6px 0"><select data-k="risk.' + k + '.type" style="' + st + ';flex:1;min-width:150px"><option value="">Select risk type</option>' + opts.map(o => '<option' + (o === t ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>' +
     '<input data-k="risk.' + k + '.name" placeholder="e.g. Railway line" value="' + esc(r.name || "") + '" style="' + st + ';width:130px;display:' + (t === "Other" ? "" : "none") + '">' +
     '<input data-k="risk.' + k + '.note" placeholder="e.g. 50 m door" value="' + esc(r.note || "") + '" style="' + st + ';flex:1;min-width:110px;display:' + (t && t !== "No risk" ? "" : "none") + '">' +
     '<button class="btn gh" data-del style="padding:6px 10px;min-height:40px">✕</button></div>';
 }
 function floorRow(k, r) {
   const used = r.floor || "";
-  return '<div class="flb" style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px"><div class="row"><div class="f" style="flex:1"><label>Floor</label><select data-k="flr.' + k + '.floor"><option value="">Floor chunein…</option>' + FCOLS.map(c => '<option value="' + c + '"' + (c === used ? " selected" : "") + '>' + FNAME[c] + '</option>').join("") + '</select></div><button class="btn gh" data-del style="align-self:flex-end;padding:6px 12px">✕</button></div><div class="g" style="margin-top:8px">' +
+  return '<div class="flb" style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px"><div class="row"><div class="f" style="flex:1"><label>Floor</label><select data-k="flr.' + k + '.floor"><option value="">Select floor</option>' + FCOLS.map(c => '<option value="' + c + '"' + (c === used ? " selected" : "") + '>' + FNAME[c] + '</option>').join("") + '</select></div><button class="btn gh" data-del style="align-self:flex-end;padding:6px 12px">✕</button></div><div class="g" style="margin-top:8px">' +
     FROWS.map(([rk, rl]) => '<div class="f"><label>' + esc(rl) + '</label><input data-k="flr.' + k + '.' + rk + '"' + (rk === "bua" ? ' inputmode="decimal"' : '') + ph(rk) + ' value="' + esc(r[rk] || "") + '"></div>').join("") + '</div></div>';
 }
 const floorsOf = d => { const fl = {}; Object.values(d.flr || {}).forEach(r => { if (r && r.floor) { const x = { ...r }; delete x.floor; fl[r.floor] = x; } }); return fl; };
