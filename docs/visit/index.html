@@ -132,7 +132,7 @@ function render() {
   const app = $("#app");
   if (S.view === "new") { app.innerHTML = vNew(); bindNew(); if (!S.geo && !S.edit) getGeo(); }
   if (S.view === "view") { const id = location.hash.slice(3); S.current = S.list.find(v => v.id === id); app.innerHTML = vView(S.current); }
-  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Meri location</button>' + (ADMIN ? '<button class="btn gh" id="kml">⬇ KML</button>' : '') + '</div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke case dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
+  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Live location</button>' + (ADMIN ? '<button class="btn gh" id="kml">⬇ KML</button>' : '') + '</div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke case dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
   if (S.view === "list") { app.innerHTML = vList(); }
   if (S.view === "set") { app.innerHTML = vSet(); }
   $$(".bar").forEach(b => b.remove());
@@ -376,8 +376,7 @@ function drawMap() {
   S.map = L.map("map").setView([24.07, 75.07], 9);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(S.map);
   S.layer = L.layerGroup().addTo(S.map);
-  $("#mf").onchange = drawMarkers; if ($("#kml")) $("#kml").onclick = kml; $("#me").onclick = () => { S.follow = true; if (S.liveLL) S.map.setView(S.liveLL, 17); else startLive(true); };
-  startLive(false);
+  $("#mf").onchange = drawMarkers; if ($("#kml")) $("#kml").onclick = kml; $("#me").onclick = startLive;
   drawMarkers(); fetchAll();
 }
 function filtered() { const f = ($("#mf") || {}).value || "all", now = Date.now(); return S.list.filter(v => v.geo && v.geo.lat && (f === "all" || (f === "today" ? v.visitDate === today() : now - new Date(v.visitDate || v.createdAt).getTime() <= +f * 864e5))); }
@@ -389,20 +388,22 @@ function drawMarkers() {
   if (pts.length && !S.follow) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
   if (S.map) S.map.once("dragstart", () => { S.follow = false; });
 }
-function startLive(ask) {
-  if (!navigator.geolocation) { if (ask) toast("Is phone mein location support nahi"); return; }
-  if (S.watch != null) return;
-  S.watch = navigator.geolocation.watchPosition(p => {
-    const ll = [p.coords.latitude, p.coords.longitude], acc = Math.round(p.coords.accuracy || 0), first = !S.liveLL; S.liveLL = ll;
+function startLive() {   // one-shot: only when "Live location" is tapped; map is not moved again after that
+  if (!navigator.geolocation) { toast("Is phone mein location support nahi"); return; }
+  const b = $("#me"); if (b) { b.disabled = true; b.textContent = "📍 Dhoondh rahe hain…"; }
+  navigator.geolocation.getCurrentPosition(p => {
+    if (b) { b.disabled = false; b.textContent = "📍 Live location"; }
+    const ll = [p.coords.latitude, p.coords.longitude], acc = Math.round(p.coords.accuracy || 0);
     if (!S.map) return;
     if (!S.liveDot) {
       S.liveAcc = L.circle(ll, { radius: acc, color: "#1a73e8", weight: 1, fillColor: "#1a73e8", fillOpacity: .12 }).addTo(S.map);
-      S.liveDot = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#1a73e8", fillOpacity: 1 }).bindPopup("Aap yahan hain (±" + acc + " m)").addTo(S.map);
-    } else { S.liveDot.setLatLng(ll); S.liveAcc.setLatLng(ll).setRadius(acc); S.liveDot.setPopupContent("Aap yahan hain (±" + acc + " m)"); }
-    if (S.follow || (first && ask)) S.map.setView(ll, Math.max(S.map.getZoom(), 16));
-  }, e => { S.watch = null; if (ask) helpBox(e.code === 1 ? "denied" : "off"); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+      S.liveDot = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#1a73e8", fillOpacity: 1 }).addTo(S.map);
+    } else { S.liveDot.setLatLng(ll); S.liveAcc.setLatLng(ll).setRadius(acc); }
+    S.liveDot.bindPopup("Aapki live location (±" + acc + " m)");
+    S.follow = true; S.map.setView(ll, 17);
+  }, e => { if (b) { b.disabled = false; b.textContent = "📍 Live location"; } helpBox(e.code === 1 ? "denied" : "off"); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 }
-function stopLive() { if (S.watch != null) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.liveDot = S.liveAcc = null; S.follow = false; }
+function stopLive() { S.liveDot = S.liveAcc = null; S.follow = false; }
 function kml() {
   const L2 = filtered(); if (!L2.length) { toast("Koi visit nahi"); return; }
   const x = s => String(s || "").replace(/[<>&]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]));
