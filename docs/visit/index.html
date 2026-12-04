@@ -224,7 +224,10 @@ function floorRow(k, r) {
   return '<div class="flb" style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px"><div class="row"><div class="f" style="flex:1"><label>Floor</label><select data-k="flr.' + k + '.floor"><option value="">Select floor</option>' + FCOLS.map(c => '<option value="' + c + '"' + (c === used ? " selected" : "") + '>' + FNAME[c] + '</option>').join("") + '</select></div><button class="btn gh" data-del style="align-self:flex-end;padding:6px 12px">✕</button></div><div class="g" style="margin-top:8px">' +
     FROWS.map(([rk, rl]) => '<div class="f"><label>' + esc(rl) + '</label><input data-k="flr.' + k + '.' + rk + '"' + (rk === "bua" ? ' inputmode="decimal"' : '') + ph(rk) + ' value="' + esc(r[rk] || "") + '"></div>').join("") + '</div></div>';
 }
-const floorsOf = d => { const fl = {}; Object.values(d.flr || {}).forEach(r => { if (r && r.floor) { const x = { ...r }; delete x.floor; fl[r.floor] = x; } }); return fl; };
+const floorsOf = d => { const fl = {}; Object.values(d.flr || {}).forEach(r => { if (r && r.floor) { const x = { ...r }; delete x.floor; let k = r.floor, n = 1; while (fl[k]) k = r.floor + "-" + (++n); fl[k] = x; } }); return fl; };
+const flBase = k => String(k).replace(/-\d+$/, "");
+const flLabel = k => /-\d+$/.test(k) ? flBase(k) + " (" + k.split("-").pop() + ")" : k;
+const flCols = fl => Object.keys(fl || {}).filter(c => Object.values(fl[c] || {}).some(Boolean)).sort((a, b) => (FCOLS.indexOf(flBase(a)) - FCOLS.indexOf(flBase(b))) || (a.length - b.length) || a.localeCompare(b));
 function collect() {
   const o = {};
   $$("#app [data-k]").forEach(el => { const v = el.type === "checkbox" ? el.checked : el.value.trim(); const p = el.dataset.k.split("."); let x = o; for (let i = 0; i < p.length - 1; i++) { x[p[i]] = x[p[i]] || {}; x = x[p[i]]; } x[p[p.length - 1]] = v; });
@@ -236,7 +239,7 @@ function bindNew() {
   paintGeo();
   const app = $("#app");
   app.oninput = e => { if (e.target.id === "mgeo") { const g = parseGeo(e.target.value); $("#mgeoMsg").innerHTML = !e.target.value ? "" : g ? '<span class="ok">✓ ' + g.lat + ', ' + g.lng + ' — <a target="_blank" href="' + gmap(g) + '">map par dekhein</a></span>' : '<span class="bad">Samajh nahi aaya — aise likhein: 24.0734, 75.0693</span>'; } if (["plotL", "plotW"].includes(e.target.dataset.k)) { const a = lw(); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
-  app.onchange = e => { const k = e.target.dataset.k || ""; if (/^risk\..+\.type$/.test(k)) { const row = e.target.closest(".rk"), t = e.target.value; row.querySelector("[data-k$='.name']").style.display = t === "Other" ? "" : "none"; row.querySelector("[data-k$='.note']").style.display = t && t !== "No risk" ? "" : "none"; } deps(); saveDraft(); };
+  app.onchange = e => { const k = e.target.dataset.k || ""; if (/^flr\..+\.floor$/.test(k) && e.target.value && $$('#floors select[data-k$=".floor"]').filter(x => x.value === e.target.value).length > 3) { toast(e.target.value + " 3 baar se zyada nahi le sakte", 4000); e.target.value = ""; } if (/^risk\..+\.type$/.test(k)) { const row = e.target.closest(".rk"), t = e.target.value; row.querySelector("[data-k$='.name']").style.display = t === "Other" ? "" : "none"; row.querySelector("[data-k$='.note']").style.display = t && t !== "No risk" ? "" : "none"; } deps(); saveDraft(); };
   app.onclick = e => { if (e.target.id === "addFloor") { $("#floors").insertAdjacentHTML("beforeend", floorRow("f" + Date.now().toString(36), {})); $("#floors").lastElementChild.querySelector("select").focus(); saveDraft(); } if (e.target.id === "addRisk") { $("#risks").insertAdjacentHTML("beforeend", riskRow("c" + Date.now().toString(36), {})); $("#risks").lastElementChild.querySelector("input").focus(); saveDraft(); } if (e.target.dataset.del != null) { (e.target.closest(".flb") || e.target.closest(".row")).remove(); saveDraft(); } };
   deps();
   setTimeout(() => { $("#sub").onclick = submit; $("#clr").onclick = () => { if (S.edit) { const id = S.edit.id; endEdit(); location.hash = "v-" + id; return; } if (!confirm("Form saaf karein?")) return; S.draft = {}; LS.set("draft", {}); S.geo = null; render(); }; });
@@ -280,7 +283,7 @@ async function submit() {
 function startEdit(v) {
   if (!canEdit(v)) { toast("Ye visit sirf submit karne wala ya admin edit kar sakta hai", 5000); return; }
   const d = JSON.parse(JSON.stringify(v)); const flr = {}; let n = 0;
-  Object.entries(d.fl || {}).forEach(([fl, r]) => { flr["f" + (n++)] = { floor: fl, ...r }; });
+  Object.entries(d.fl || {}).forEach(([fl, r]) => { flr["f" + (n++)] = { floor: flBase(fl), ...r }; });
   d.flr = flr; delete d.fl;
   d.geoManual = d.geo && d.geo.lat ? d.geo.lat + ", " + d.geo.lng : "";
   ["id", "server", "synced", "savedAt", "createdAt", "_upd", "geo", "geoAuto", "editedAt", "editedBy"].forEach(k => delete d[k]);
@@ -322,7 +325,7 @@ function vView(v) {
   const kv = rows => '<table>' + rows.map((r, i) => i % 2 ? "" : '<tr><td class="k">' + esc(r[0]) + '</td><td>' + V(r[1]) + '</td>' + (rows[i + 1] ? '<td class="k">' + esc(rows[i + 1][0]) + '</td><td>' + V(rows[i + 1][1]) + '</td>' : '<td></td><td></td>') + '</tr>').join("") + '</table>';
   const sec = (t, b) => '<div class="blk"><div class="s">' + esc(t) + '</div>' + b + '</div>';
   const get = (s) => s.f.filter(f => !f[4] || v[f[4]] === "Yes").map(([k, l]) => [l.replace(/ — auto \/ manual| \(Hindi chalega\)|\(.*?…\)/g, "").trim(), v[k]]);
-  const g = v.geo || {}; const fl = v.fl || {}; const cols = FCOLS.filter(c => Object.values(fl[c] || {}).some(Boolean));
+  const g = v.geo || {}; const fl = v.fl || {}; const cols = flCols(fl);
   const risks = Object.values(v.risk || {}).filter(r => r && r.type && r.type !== "No risk").map(r => (r.type === "Other" ? (r.name || "Other") : r.type) + (r.note ? " (" + r.note + ")" : ""));
   let h = '<div class="row" style="margin-bottom:8px"><a class="btn gh" href="#list" style="text-decoration:none">← Visits</a><span class="sp"></span>' + (v.server || v.synced ? '<span class="tag">✓ Server</span>' : '<span class="tag p">Phone only — pending</span>') + '</div><div style="overflow-x:auto"><div class="rep" id="rep">';
   h += '<div class="blk"><div class="lh"><div class="lg">NA</div><div><h1>NANDANI ASSOCIATES</h1><div class="tg">Property Valuer, Planner &amp; Designer</div></div></div><div class="ti">SITE VISIT FORMAT</div>' +
@@ -330,7 +333,7 @@ function vView(v) {
   SECS.forEach(s => {
     if (s.risk) { h += sec(s.t, '<table><tr><td>' + (risks.length ? '<span class="risk">⚠ ' + esc(risks.join(", ")) + '</span>' : V("None marked")) + '</td></tr></table>'); return; }
     let b = kv(get(s));
-    if (s.floors) b += cols.length ? '<table style="margin-top:4px"><tr><th>Floor</th>' + cols.map(c => '<th>' + c + '</th>').join("") + '</tr>' + FROWS.map(([rk, rl]) => '<tr><td class="k">' + rl + '</td>' + cols.map(c => '<td>' + V((fl[c] || {})[rk]) + '</td>').join("") + '</tr>').join("") + '</table>' : '<table style="margin-top:4px"><tr><td>Built-up: ' + V("Not applicable / not filled") + '</td></tr></table>';
+    if (s.floors) b += cols.length ? '<table style="margin-top:4px"><tr><th>Floor</th>' + cols.map(c => '<th>' + esc(flLabel(c)) + '</th>').join("") + '</tr>' + FROWS.map(([rk, rl]) => '<tr><td class="k">' + rl + '</td>' + cols.map(c => '<td>' + V((fl[c] || {})[rk]) + '</td>').join("") + '</tr>').join("") + '</table>' : '<table style="margin-top:4px"><tr><td>Built-up: ' + V("Not applicable / not filled") + '</td></tr></table>';
     h += sec(s.t, b);
   });
   h += '<div class="blk"><div class="ft"><div>Visit done by: ' + V(v.visitBy) + '</div><div>Bank: ' + V(v.bank) + '</div><div>Visit type: ' + V(v.visitType) + '</div>' + (v.editedAt ? '<div>Edited: ' + V((v.editedBy || "") + " · " + fmtD(new Date(v.editedAt).toISOString().slice(0, 10))) + '</div>' : '') + '</div></div></div></div>';
