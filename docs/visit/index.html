@@ -93,7 +93,7 @@ const cfg = () => ({ url: LS.get("srv", "") || DEFAULT_SERVER, key: LS.get("key"
 /* ======= form definition (same as paper visit format) ======= */
 const OPT = {
   relation: ["Self", "Wife", "Husband", "Father", "Mother", "Son", "Brother", "Tenant", "Neighbour", "Broker", "Other"],
-  visitType: ["Fresh", "Tranche", "Re-visit"],
+  visitType: ["Fresh", "Tranche", "Re-visit", "NPA"],
   structure: ["RCC", "Load Bearing", "Steel", "Open plot"], use: ["Residential", "Commercial", "Mixed", "Industrial"],
   locClass: ["Middle", "Low", "High"], locType: ["Residential", "Commercial"],
   occ: ["Self", "Tenant", "Vacant / Locked", "Under construction", "Open plot"], floors: ["Open plot", "G", "G+1", "G+2", "G+3"],
@@ -189,7 +189,7 @@ const EX = { applicant: "Ramesh Patidar", so: "S/o Mohanlal Patidar", mobile: "9
   visitBy: "Sandeep Patidar", bua: "800", struct: "RCC", interior: "Tiles / PCC / Stone", comp: "2 Room + Kitchen", stage: "Completed" };
 const ph = k => EX[k] ? ' placeholder="e.g. ' + esc(EX[k]) + '"' : '';
 function inp(k, l, t, req, dep) {
-  const v = S.draft[k] != null ? S.draft[k] : (k === "visitType" ? "Fresh" : "");
+  const v = S.draft[k] != null ? S.draft[k] : "";
   let x;
   if (k === "bank") x = '<input data-k="bank" list="bankList" placeholder="e.g. InCred / Cred (list ya type)" value="' + esc(v) + '"><datalist id="bankList">' + BANKS.filter(b => b !== "Other").map(b => '<option value="' + esc(b) + '">').join("") + '</datalist>';
   else if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value="">— chunein —</option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
