@@ -137,7 +137,7 @@ function render() {
   if (S.view === "set") { app.innerHTML = vSet(); }
   $$(".bar").forEach(b => b.remove());
   if (S.view === "new") document.body.insertAdjacentHTML("beforeend", '<div class="bar"><div class="in"><button class="btn gh" id="clr">' + (S.edit ? 'Cancel' : 'Clear') + '</button><button class="btn g2 big" id="sub" style="flex:1">' + (S.edit ? '✔ Update visit' : '✔ Submit &amp; make PDF') + '</button></div></div>');
-  if (S.view === "view" && S.current) document.body.insertAdjacentHTML("beforeend", '<div class="bar"><div class="in">' + (canEdit(S.current) ? '<button class="btn gh big" id="edit">✏ Edit</button>' : '') + '<button class="btn o big" id="pdf" style="flex:1">⬇ PDF</button><button class="btn big" id="share" style="flex:1">📤 Share PDF</button></div></div>');
+  if (S.view === "view" && S.current) document.body.insertAdjacentHTML("beforeend", '<div class="bar"><div class="in">' + (canEdit(S.current) ? '<button class="btn gh big" id="edit">✏ Edit</button>' : '') + (ADMIN ? '<button class="btn gh big" id="del" style="color:#c62828">🗑 Delete</button>' : '') + '<button class="btn o big" id="pdf" style="flex:1">⬇ PDF</button><button class="btn big" id="share" style="flex:1">📤 Share PDF</button></div></div>');
 }
 
 /* ======= geo ======= */
@@ -290,6 +290,19 @@ function startEdit(v) {
   ["id", "server", "synced", "savedAt", "createdAt", "_upd", "geo", "geoAuto", "editedAt", "editedBy"].forEach(k => delete d[k]);
   S.edit = { id: v.id }; S.draft = d; S.geo = v.geo && v.geo.lat ? { ...v.geo, saved: true } : null; location.hash = "new";
 }
+async function delVisit(v) {
+  if (!ADMIN) return;
+  if (!confirm("Pakka delete karein?\n\n" + v.applicant + " (" + (v.mobile || "") + ")\n\nYe Sheet se bhi hamesha ke liye hat jayega.")) return;
+  const c = cfg(); const b = $("#del"); if (b) { b.disabled = true; b.textContent = "Delete ho raha…"; }
+  try {
+    if (c.url && (v.server || v.synced)) {
+      const res = await fetch(c.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "delete", key: c.key, by: c.by, akey: LS.get("akey", ""), id: v.id }) });
+      const j = await res.json(); if (!j.ok) { toast("Server: " + j.error, 5000); if (b) { b.disabled = false; b.textContent = "🗑 Delete"; } return; }
+    }
+    S.list = S.list.filter(y => y.id !== v.id); LS.set("visits", S.list); toast("Delete ho gaya");
+    location.hash = "map";
+  } catch (e) { toast("Delete nahi hua — internet check karein", 4000); if (b) { b.disabled = false; b.textContent = "🗑 Delete"; } }
+}
 function endEdit() { S.edit = null; S.draft = LS.get("draft", {}); S.geo = null; }
 
 /* ======= server ======= */
@@ -338,7 +351,7 @@ function vView(v) {
     h += sec(s.t, b);
   });
   h += '<div class="blk"><div class="ft"><div>Visit done by: ' + V(v.visitBy) + '</div><div>Bank: ' + V(v.bank) + '</div><div>Visit type: ' + V(v.visitType) + '</div>' + (v.editedAt ? '<div>Edited: ' + V((v.editedBy || "") + " · " + fmtD(new Date(v.editedAt).toISOString().slice(0, 10))) + '</div>' : '') + '</div></div></div></div>';
-  setTimeout(() => { const p = $("#pdf"), s = $("#share"); if (p) p.onclick = () => makePdf(v, false); const ed = $("#edit"); if (ed) ed.onclick = () => startEdit(v); if (s) s.onclick = () => makePdf(v, true); });
+  setTimeout(() => { const p = $("#pdf"), s = $("#share"); if (p) p.onclick = () => makePdf(v, false); const ed = $("#edit"); if (ed) ed.onclick = () => startEdit(v); const dl = $("#del"); if (dl) dl.onclick = () => delVisit(v); if (s) s.onclick = () => makePdf(v, true); });
   return h;
 }
 const pdfName = v => ((v.applicant || "Visit") + " " + fmtD(v.visitDate)).replace(/[^\p{L}\p{N} ()._-]/gu, "").trim() + ".pdf";

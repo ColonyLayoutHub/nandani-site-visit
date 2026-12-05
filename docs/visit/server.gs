@@ -41,6 +41,7 @@ function doPost(e) {
     if (b.key !== TEAM_KEY) return out_({ ok: false, error: 'Team key galat hai' });
     if (b.action === 'save') return out_(save_(b.visit || {}));
     if (b.action === 'update') return out_(update_(b.visit || {}, b.by, b.akey));
+    if (b.action === 'delete') return out_(delete_(b.id, b.akey));
     return out_({ ok: false, error: 'unknown action' });
   } catch (err) { return out_({ ok: false, error: String(err) }); }
 }
@@ -59,6 +60,19 @@ function save_(v) {
       v.village || '', v.teh || '', v.dist || '', v.bank || '', v.visitType || '', g.manual ? 'Manual' : 'Auto GPS', v.visitBy || '',
       g.lat ? 'https://www.google.com/maps?q=' + g.lat + ',' + g.lng : '', JSON.stringify(v)]);
     return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+function delete_(id, akey) {
+  if (!akey || akey !== ADMIN_KEY) return { ok: false, error: 'Delete sirf admin kar sakta hai (Settings me Admin key bharein)' };
+  if (!id) return { ok: false, error: 'id missing' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = sheet_();
+    var found = sh.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext();
+    if (!found) return { ok: true, deleted: false };
+    sh.deleteRow(found.getRow());
+    return { ok: true, deleted: true };
   } finally { lock.releaseLock(); }
 }
 
