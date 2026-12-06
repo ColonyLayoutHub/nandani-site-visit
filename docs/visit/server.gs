@@ -41,6 +41,7 @@ function doPost(e) {
     var b = JSON.parse(e.postData.contents);
     if (b.key !== TEAM_KEY) return out_({ ok: false, error: 'Wrong team key' });
     if (b.action === 'login') return out_(login_(b.uid, b.pw));
+    if (b.action === 'chpw') return out_(chpw_(b.uid, b.pw, b.npw));
     if (b.action === 'users') return out_(users_(b.akey));
     if (b.action === 'userSave') return out_(userSave_(b.user || {}, b.akey));
     if (b.action === 'userDel') return out_(userDel_(b.uid, b.akey));
@@ -48,6 +49,7 @@ function doPost(e) {
     if (b.action === 'save') { var sv = b.visit || {}; if (b.akey !== ADMIN_KEY) sv.visitDate = clampDate_(sv.visitDate); return out_(save_(sv)); }
     if (b.action === 'update') return out_(update_(b.visit || {}, b.by, b.akey));
     if (b.action === 'delete') return out_(delete_(b.id, b.akey));
+    if (b.action === 'renameBy') return out_(renameBy_(b.map || {}, b.akey));
     return out_({ ok: false, error: 'unknown action' });
   } catch (err) { return out_({ ok: false, error: String(err) }); }
 }
@@ -198,4 +200,43 @@ function userDel_(uid, akey) {
   if (akey !== ADMIN_KEY) return { ok: false, error: 'Wrong Admin key' };
   var f = userFind_(uid); if (!f) return { ok: true };
   usersSheet_().deleteRow(f.row); return { ok: true };
+}
+
+/* one-off admin tool: merge duplicate "Visit by" spellings. Old values are saved in sheet "Backup_VisitBy". */
+function renameBy_(map, akey) {
+  if (akey !== ADMIN_KEY) return { ok: false, error: 'Wrong Admin key' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = sheet_(), n = sh.getLastRow(); if (n < 2) return { ok: true, changed: 0 };
+    var vals = sh.getRange(2, 1, n - 1, 17).getValues(), colO = [], colQ = [], bk = [], changed = 0;
+    for (var i = 0; i < vals.length; i++) {
+      var r = vals[i], o = String(r[14]), q = r[16];
+      if (Object.prototype.hasOwnProperty.call(map, o) && map[o] !== o) {
+        bk.push([r[0], o, map[o], new Date()]);
+        try { var d = JSON.parse(q); d.visitBy = map[o]; q = JSON.stringify(d); } catch (e) { }
+        o = map[o]; changed++;
+      }
+      colO.push([o]); colQ.push([q]);
+    }
+    if (changed) {
+      sh.getRange(2, 15, colO.length, 1).setValues(colO);
+      sh.getRange(2, 17, colQ.length, 1).setValues(colQ);
+      var ss = sh.getParent(), b = ss.getSheetByName('Backup_VisitBy');
+      if (!b) { b = ss.insertSheet('Backup_VisitBy'); b.appendRow(['Visit ID', 'Old visit by', 'New visit by', 'Changed at']); }
+      b.getRange(b.getLastRow() + 1, 1, bk.length, 4).setValues(bk);
+    }
+    return { ok: true, changed: changed };
+  } finally { lock.releaseLock(); }
+}
+
+function chpw_(uid, oldpw, newpw) {
+  var u = userFind_(uid);
+  if (!u || u.v[8] === 'N' || hash_(u.v[2], String(oldpw || '')) !== u.v[3]) return { ok: false, error: 'Wrong current password' };
+  if (String(newpw || '').length < 4) return { ok: false, error: 'New password must be at least 4 characters' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var salt = Utilities.getUuid(), hash = hash_(salt, String(newpw));
+    usersSheet_().getRange(u.row, 3, 1, 2).setValues([[salt, hash]]);
+    return { ok: true, token: tok_(u.v[0], hash) };
+  } finally { lock.releaseLock(); }
 }
