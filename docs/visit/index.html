@@ -139,7 +139,7 @@ function render() {
   const app = $("#app");
   if (S.view === "new") { app.innerHTML = vNew(); bindNew(); if (!S.geo && !S.edit) getGeo(); }
   if (S.view === "view") { const id = location.hash.slice(3); S.current = S.list.find(v => v.id === id); app.innerHTML = vView(S.current); }
-  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Live location</button>' + (ADMIN ? '<button class="btn gh" id="kml">⬇ KML</button>' : '') + '</div><div class="row" style="margin-bottom:8px;gap:6px"><input id="gs" placeholder="Geo tag (22.7196, 75.8577) or name / mobile" style="flex:1;min-width:0"><button class="btn" id="gsb">🔍 Search</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Tap a marker to view the case. Every pin also opens in Google Maps.</div>'; drawMap(); }
+  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><select id="wb" class="btn gh" title="Satellite imagery date" style="max-width:150px"><option value="">🛰 Latest</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Live location</button>' + (ADMIN ? '<button class="btn gh" id="kml">⬇ KML</button>' : '') + '</div><div class="row" style="margin-bottom:8px;gap:6px"><input id="gs" placeholder="Geo tag (22.7196, 75.8577) or name / mobile" style="flex:1;min-width:0"><button class="btn" id="gsb">🔍 Search</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Tap a marker to view the case. Every pin also opens in Google Maps.</div>'; drawMap(); }
   if (S.view === "list") { app.innerHTML = vList(); }
   if (S.view === "set") { app.innerHTML = vSet(); }
   if (S.view === "dash") { app.innerHTML = vDash(); }
@@ -398,13 +398,37 @@ function vList() {
 }
 
 /* ======= map ======= */
+/* Esri Wayback: choose the satellite imagery date */
+const WB_FALLBACK = [["2026-11-18",3692],["2026-10-29",43291],["2026-09-24",63116],["2026-08-05",26334],["2026-06-30",32246],["2026-05-28",10842],["2026-04-30",49059],["2026-03-26",22869],["2026-02-26",64001],["2026-01-29",22252],["2025-12-18",13192],["2025-11-20",51127]];
+async function wbInit(imag, base) {
+  const sel = $("#wb"); if (!sel) return;
+  let list = WB_FALLBACK;
+  try {
+    const r = await fetch("https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json");
+    const j = await r.json(), out = [];
+    Object.keys(j).forEach(k => { const m = /(\d{4}-\d{2}-\d{2})/.exec(j[k].itemTitle || ""); if (m) out.push([m[1], +k]); });
+    if (out.length > 5) list = out.sort((a, b) => b[0] < a[0] ? -1 : 1);
+  } catch (e) {}
+  if (!$("#wb")) return;
+  sel.innerHTML = '<option value="">🛰 Latest</option>' + list.map(x => '<option value="' + x[1] + '">' + x[0] + '</option>').join("");
+  sel.onchange = () => {
+    imag.setUrl(sel.value ? "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/" + sel.value + "/{z}/{y}/{x}" : base);
+    if (sel.value && S.map && !S.map.hasLayer(imag)) { /* switch to satellite so the change is visible */
+      const inp = document.querySelectorAll(".leaflet-control-layers-base input")[1]; if (inp) inp.click();
+    }
+  };
+}
+
 function drawMap() {
   if (!window.L) { $("#map").innerHTML = '<div style="padding:20px">Map did not load — check internet.</div>'; return; }
   S.map = L.map("map").setView([24.07, 75.07], 9);
   const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
-  const sat = L.layerGroup([L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery © Esri" }),
+  const WB0 = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+  const imag = L.tileLayer(WB0, { maxZoom: 19, attribution: "Imagery © Esri" });
+  const sat = L.layerGroup([imag,
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 })]);
   osm.addTo(S.map); L.control.layers({ "🗺 Map": osm, "🛰 Satellite": sat }, null, { position: "topright", collapsed: false }).addTo(S.map);
+  wbInit(imag, WB0);
   $("#gsb").onclick = geoSearch; $("#gs").onkeydown = e => { if (e.key === "Enter") geoSearch(); };
   S.layer = L.layerGroup().addTo(S.map);
   $("#mf").onchange = () => { S.follow = false; drawMarkers(true); }; if ($("#kml")) $("#kml").onclick = kml; $("#me").onclick = startLive;
