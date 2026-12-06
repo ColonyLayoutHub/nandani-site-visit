@@ -437,10 +437,10 @@ function sketchSvg(v) {
   if (wl) s += '<line x1="' + X + '" y1="' + (Y - 14) + '" x2="' + XR + '" y2="' + (Y - 14) + '" stroke="#e8772e" stroke-width="2"/><line x1="' + X + '" y1="' + (Y - 20) + '" x2="' + X + '" y2="' + (Y - 8) + '" stroke="#e8772e" stroke-width="2"/><line x1="' + XR + '" y1="' + (Y - 20) + '" x2="' + XR + '" y2="' + (Y - 8) + '" stroke="#e8772e" stroke-width="2"/>' + txt(cx, Y - 20, [wl], "middle", 16, "#c45a10", 1);
   if (ll) s += '<line x1="' + (X - 14) + '" y1="' + Y + '" x2="' + (X - 14) + '" y2="' + YB + '" stroke="#e8772e" stroke-width="2"/><line x1="' + (X - 20) + '" y1="' + Y + '" x2="' + (X - 8) + '" y2="' + Y + '" stroke="#e8772e" stroke-width="2"/><line x1="' + (X - 20) + '" y1="' + YB + '" x2="' + (X - 8) + '" y2="' + YB + '" stroke="#e8772e" stroke-width="2"/><text transform="translate(' + (X - 22) + ' ' + (Y + ph / 2) + ') rotate(-90)" text-anchor="middle" font-size="16" font-weight="700" fill="#c45a10">' + esc(ll) + '</text>';
   // four boundaries
-  { const tl = lab(POS.top); s += txt(cx, Y - 44 - (tl.length - 1) * 18, tl, "middle", 14, "#000", 0); }
-  s += txt(XR + 62, Y + ph / 2 - 8, lab(POS.right), "start", 14);
-  s += txt(X - 62, Y + ph / 2 - 8, lab(POS.left), "end", 14);
-  s += txt(cx, YB + 28, [lab(POS.bottom).join(" ")], "middle", 15);
+  { const tl = lab(POS.top); s += txt(cx, Y - 44 - (tl.length - 1) * 18, tl, "middle", 16, "#000", 0); }
+  s += txt(XR + 62, Y + ph / 2 - 8, lab(POS.right), "start", 16);
+  s += txt(X - 62, Y + ph / 2 - 8, lab(POS.left), "end", 16);
+  s += txt(cx, YB + 28, [lab(POS.bottom).join(" ")], "middle", 16);
   // compass
   const ccx = 90, ccy = 90, ang = { top: 0, right: 90, bottom: 180, left: 270 }[at.N];
   s += '<g transform="translate(' + ccx + ' ' + ccy + ')"><circle r="44" fill="#fff" stroke="#1b2a4a" stroke-width="1.5"/><g transform="rotate(' + ang + ')"><polygon points="0,-38 8,0 -8,0" fill="#c0392b"/><polygon points="0,38 8,0 -8,0" fill="#1b2a4a" opacity=".35"/></g>' +
