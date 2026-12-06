@@ -105,7 +105,7 @@ const OPT = {
   slab: ["RCC", "Girder", "Tin", "Kawelu", "NA"], yn: ["Yes", "No"], road: ["CC Road", "Bitumen / Tar", "WBM / Murram", "Kachha", "No approach"]
 };
 const SECS = [
-  { t: "Applicant", f: [["applicant", "Applicant name", "", 1], ["so", "S/o / W/o"], ["mobile", "Mobile no.", "tel", 1], ["bank", "Bank / Client", BANKS], ["visitType", "Visit type", OPT.visitType]] },
+  { t: "Applicant", f: [["applicant", "Applicant name", "", 1], ["so", "S/o / W/o"], ["mobile", "Mobile no.", "tel", 1], ["bank", "Bank / Client", BANKS, 1], ["visitType", "Visit type", OPT.visitType, 1]] },
   { t: "Person met", f: [["personMet", "Person met at site"], ["relation", "Relation", OPT.relation], ["personMobile", "Contact no.", "tel"]] },
   { t: "Address at site", f: [["hn", "HN / Plot no."], ["wn", "Ward no."], ["gali", "Gali / Mohalla"], ["village", "Village / Colony"], ["teh", "Teh / Post"], ["dist", "District"], ["landmark", "Landmark"]] },
   { t: "Type of property", f: [["structure", "Structure type", OPT.structure], ["use", "Use (Resi/Com/Mix/Ind)", OPT.use], ["locClass", "Mid / Low / High", OPT.locClass], ["locType", "Locality Resi / Comm", OPT.locType], ["occupied", "Occupied by", OPT.occ], ["occName", "Occupied person name"], ["tenure", "Tenure"], ["age", "Age of property (yrs)", "num"], ["floors", "No. of floors", OPT.floors], ["onFloor", "Located on floor"], ["slab", "Slab type", OPT.slab], ["toiletKitchen", "Toilet & kitchen avail.", OPT.yn], ["proposedWork", "Proposed work if any"], ["workStage", "Work stage"], ["exteriors", "Exteriors of property"]] },
@@ -266,6 +266,8 @@ async function submit() {
   if (!d.applicant) miss.push("applicant name");
   if (!/^\d{10}$/.test(d.mobile || "")) miss.push("10 digit mobile");
   if (!d.visitBy) miss.push("visit done by");
+  if (!ADMIN && !String(d.bank || "").trim()) miss.push("bank / client name");
+  if (!ADMIN && !d.visitType) miss.push("visit type");
   if (!ADMIN && !S.edit) d.visitDate = today();
   if (miss.length) { toast("Please fill: " + miss.join(", "), 4500); return; }
   d.fl = floorsOf(d); delete d.flr;
@@ -423,7 +425,8 @@ function geoSearch() {
   if (!hit.length) { toast("Nothing found"); return; }
   S.follow = true; S.map.fitBounds(hit.map(v => [v.geo.lat, v.geo.lng]), { padding: [40, 40], maxZoom: 17 }); toast(hit.length + " visit mili");
 }
-function filtered() { const f = ($("#mf") || {}).value || "all", now = Date.now(); return S.list.filter(v => v.geo && v.geo.lat && (f === "all" || (f === "today" ? v.visitDate === today() : now - new Date(v.visitDate || v.createdAt).getTime() <= +f * 864e5))); }
+const isTranche = v => String(v.visitType || "").trim().toLowerCase() === "tranche";
+function filtered() { const f = ($("#mf") || {}).value || "all", now = Date.now(); return S.list.filter(v => v.geo && v.geo.lat && !isTranche(v) && (f === "all" || (f === "today" ? v.visitDate === today() : now - new Date(v.visitDate || v.createdAt).getTime() <= +f * 864e5))); }
 function drawMarkers(refit) {
   if (!S.map) return; const L2 = filtered();
   const sig = L2.map(v => v.id + (v.server || v.synced ? 1 : 0) + v.geo.lat + v.geo.lng + (v.applicant || "") + (v.editedAt || "")).join("|");
