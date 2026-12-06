@@ -110,8 +110,8 @@ const SECS = [
   { t: "Address at site", f: [["hn", "HN / Plot no."], ["wn", "Ward no."], ["gali", "Gali / Mohalla"], ["village", "Village / Colony"], ["teh", "Teh / Post"], ["dist", "District"], ["landmark", "Landmark"], ["pin", "Pin code", "pin"]] },
   { t: "Type of property", f: [["structure", "Structure type", OPT.structure], ["use", "Use (Resi/Com/Mix/Ind)", OPT.use], ["locClass", "Mid / Low / High", OPT.locClass], ["locType", "Locality Resi / Comm", OPT.locType], ["occupied", "Occupied by", OPT.occ], ["occName", "Occupied person name"], ["tenure", "Tenure"], ["age", "Age of property (yrs)", "num"], ["floors", "No. of floors", OPT.floors], ["onFloor", "Located on floor"], ["slab", "Slab type", OPT.slab], ["toiletKitchen", "Toilet & kitchen avail.", OPT.yn], ["proposedWork", "Proposed work if any"], ["workStage", "Work stage"], ["exteriors", "Exteriors of property"]] },
   { t: "Four boundaries as per site", f: [["bE", "East"], ["bW", "West"], ["bN", "North"], ["bS", "South"]] },
-  { t: "Plot", f: [["plotW", "Width (ft)", "num"], ["plotL", "Length (ft)", "num"], ["plotArea", "Plot area (sqft) — auto / manual", "num"]], floors: true },
-  { t: "Locality", f: [["roadType", "Type of Road", OPT.road], ["roadWidth", "Road Width (ft)", "num"], ["meter", "Electricity Meter", OPT.yn], ["meterNo", "Meter No.", "", 0, "meter"], ["bill", "Electricity Bill", OPT.yn], ["custNo", "Customer No.", "", 0, "bill"]] },
+  { t: "Plot", f: [["plotW", "Width (ft)", "num"], ["plotL", "Length (ft)", "num"], ["plotArea", "Plot area (sqft) — auto / manual", "num"], ["demarcation", "Demarcation of plot", ["None", "Temporary", "Permanent", "Partial"], 0, "propType:Plot"]], floors: true },
+  { t: "Locality", f: [["roadType", "Type of Road", OPT.road], ["roadWidth", "Road Width (ft)", "num"], ["meter", "Electricity Meter", OPT.yn, 0, "propType:!Plot"], ["meterNo", "Meter No.", "", 0, "meter&propType:!Plot"], ["bill", "Electricity Bill", OPT.yn, 0, "propType:!Plot"], ["custNo", "Customer No.", "", 0, "bill&propType:!Plot"]] },
   { t: "Risks", risk: [["nala", "Nala"], ["ht", "HT line"], ["grave", "Grave yard"], ["river", "River bank"], ["master", "As per master plan"], ["negative", "Negative area"]] },
   { t: "Remarks & rates", f: [["remarks", "Remarks of visitor (Hindi chalega)", "area"], ["landRate", "Land rate in locality (₹/sqft)", "num"], ["unitValue", "House / unit value in locality (₹)", "num"]] }
 ];
@@ -253,7 +253,7 @@ function collect() {
   $$("#app [data-k]").forEach(el => { const v = el.type === "checkbox" ? el.checked : el.value.trim(); const p = el.dataset.k.split("."); let x = o; for (let i = 0; i < p.length - 1; i++) { x[p[i]] = x[p[i]] || {}; x = x[p[i]]; } x[p[p.length - 1]] = v; });
   return o;
 }
-const depOk = (get, dep) => { const [k, w] = String(dep).split(":"); const val = get(k); if (w === undefined) return val === "Yes"; return w[0] === "!" ? val !== w.slice(1) : val === w; };
+const depOk = (get, dep) => String(dep).split("&").every(one => { const [k, w] = one.split(":"); const val = get(k); if (w === undefined) return val === "Yes"; return w[0] === "!" ? val !== w.slice(1) : val === w; });
 function deps() { const isPlot = (($('[data-k="propType"]') || {}).value) === "Plot"; $$('[data-sec="tp"], #flWrap').forEach(el => { el.style.display = isPlot ? "none" : ""; }); $$("[data-dep]").forEach(el => { el.style.display = depOk(k => ($('[data-k="' + k + '"]') || {}).value, el.dataset.dep) ? "" : "none"; }); }
 function saveDraft() { if (S.view !== "new") return; S.draft = collect(); if (!S.edit) LS.set("draft", S.draft); }
 function bindNew() {
@@ -280,7 +280,7 @@ async function submit() {
   if (!ADMIN && !S.edit) d.visitDate = today();
   if (miss.length) { toast("Please fill: " + miss.join(", "), 4500); return; }
   if (d.personType === "Self") { d.personMet = ""; d.personMobile = ""; d.relation = ""; }
-  if (d.propType === "Plot") { SECS.forEach(sc => { if (sc.t === "Type of property") sc.f.forEach(f => delete d[f[0]]); }); d.flr = {}; }
+  if (d.propType === "Plot") { SECS.forEach(sc => { if (sc.t === "Type of property") sc.f.forEach(f => delete d[f[0]]); }); d.flr = {}; ["meter", "meterNo", "bill", "custNo"].forEach(k => delete d[k]); } else delete d.demarcation;
   d.fl = floorsOf(d); delete d.flr;
   if (S.edit) {
     const E = S.edit, old = S.list.find(y => y.id === E.id) || {};
