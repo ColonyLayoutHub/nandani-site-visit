@@ -398,7 +398,8 @@ function sketchSvg(v) {
   const at = {}; Object.keys(POS).forEach(p => { at[POS[p]] = p; });   // direction -> position on paper
   const fl = x => { const n = parseFloat(x); return n > 0 ? n : 0; };
   let L = fl(v.plotL), W = fl(v.plotW);                         // width = along the road (horizontal), length = depth (vertical)
-  const ratio = L && W ? Math.min(2.2, Math.max(0.45, W / L)) : 1;
+  const fls = floorLines(v), isB = fls.length > 0;
+  const ratio = L && W ? Math.min(2.2, Math.max(isB ? 0.72 : 0.45, W / L)) : 1;
   const MAX = 330, pw = ratio >= 1 ? MAX : Math.round(MAX * ratio), ph = ratio >= 1 ? Math.round(MAX / ratio) : MAX;
   const cx = 380, X = cx - pw / 2, Y = 190, XR = X + pw, YB = Y + ph;
   const ft = x => has(x) ? (/^[\d.\s]+$/.test(String(x)) ? String(x).trim() + " ft" : String(x).trim()) : "";
@@ -419,12 +420,15 @@ function sketchSvg(v) {
   if (at[R] === "bottom" && roads.length) s += '<rect x="' + (cx - 105) + '" y="' + (YB + 62 + 6) + '" width="210" height="26" fill="#8a8f98"/><text x="' + cx + '" y="' + (YB + 62 + 24) + '" text-anchor="middle" font-size="15" font-weight="700" fill="#fff" stroke="#6b7078" stroke-width=".5">ROAD' + (has(v.roadWidth) ? " (" + esc(ft(v.roadWidth)) + " wide)" : "") + '</text>';
   // plot
   s += '<rect x="' + X + '" y="' + Y + '" width="' + pw + '" height="' + ph + '" fill="#eef4e6" stroke="#1b2a4a" stroke-width="3"/>';
-  const fls = floorLines(v), gf = fls.filter(x => x.base === "GF").reduce((a, x) => a + x.n, 0) || Math.max(0, ...fls.map(x => x.n)), A = fl(v.plotArea) || (L && W ? L * W : 0);
-  if (fls.length && gf > 0 && A > 0) {   // building footprint inside the plot (size by ground-floor area; position is only indicative)
-    const k = Math.sqrt(Math.min(1, gf / A)) * 0.8, bw = Math.max(70, Math.round(pw * k)), bh = Math.max(50, Math.round(ph * k)), bx = cx - bw / 2, by = Y + Math.max(26, (ph - bh) / 2 - (ph - bh) / 6);
-    s += '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" fill="#dbe7f7" stroke="#1b2a4a" stroke-width="2" stroke-dasharray="7 4"/><polygon points="' + bx + ',' + by + ' ' + (bx + bw / 2) + ',' + (by - 18) + ' ' + (bx + bw) + ',' + by + '" fill="#c0392b" opacity=".85"/>' +
-      txt(cx, by + bh / 2 + 2, ["HOUSE"], "middle", 17, "#1b2a4a", 1) + txt(cx, by + bh / 2 + 22, ["GF " + (+gf.toFixed(2)) + " sq ft"], "middle", 13, "#1b2a4a", 0);
-    s += txt(X + 8, YB - 8, ["PLOT" + (area ? " · " + area + " sq ft" : "")], "start", 13, "#2f7a3a", 1);
+  if (isB) {   // plot is the house: floor-wise details are written inside it
+    const sh = x => String(x || "—").replace(/^Steel \/ Tin Shed$/i, "Tin Shed"), rows = fls.map(x => x.fl + " · " + sh(x.st) + " · " + (x.bua ? x.bua + " sq ft" : "—")), tot = fls.reduce((a, x) => a + x.n, 0);
+    const maxLen = Math.max(...rows.map(r => r.length), 14), fs = Math.max(8, Math.min(15, Math.floor(Math.min((pw - 16) / (maxLen * 0.56), (ph - 66) / ((rows.length + 2) * 1.5)))));
+    const lh = fs + 6, h0 = Y + 24, bodyH = lh * (rows.length + (tot ? 1 : 0)), y1 = h0 + 8 + Math.max(0, (ph - 70 - bodyH) / 2);
+    s += '' + txt(cx, h0, ["HOUSE"], "middle", 19, "#1b2a4a", 1) +
+      '<line x1="' + (X + 12) + '" y1="' + (h0 + 8) + '" x2="' + (XR - 12) + '" y2="' + (h0 + 8) + '" stroke="#9aa6bd" stroke-width="1"/>' +
+      rows.map((r, n) => txt(cx, y1 + 10 + n * lh, [r], "middle", fs, "#1b2a4a", 0)).join("") +
+      (tot ? txt(cx, y1 + 10 + rows.length * lh, ["Total built-up: " + (+tot.toFixed(2)) + " sq ft"], "middle", fs, "#c45a10", 1) : "") +
+      (area ? txt(cx, YB - 10, ["Plot area: " + area + " sq ft"], "middle", Math.min(fs, 12), "#2f7a3a", 1) : "");
   } else s += txt(cx, Y + ph / 2 - 6, ["PLOT"], "middle", 18, "#1b2a4a", 1) + (area ? txt(cx, Y + ph / 2 + 18, ["Area: " + area + " sq ft"], "middle", 15, "#2f7a3a", 1) : "");
   // dimensions
   const wl = ft(v.plotW), ll = ft(v.plotL);
@@ -442,12 +446,7 @@ function sketchSvg(v) {
   s += '<text x="380" y="672" text-anchor="middle" font-size="12" fill="#7a8396">Sketch is not to scale · road side is always drawn at the bottom · compass shows the true directions</text>';
   return s + '</svg>';
 }
-const sketchBlk = v => {
-  const sv = sketchSvg(v); if (!sv) return "";
-  const fls = floorLines(v); let tb = "";
-  if (fls.length) { const tot = fls.reduce((a, x) => a + x.n, 0); tb = '<div class="s" style="margin-top:6px">FLOOR-WISE DETAILS</div><table><tr><th>Floor</th><th>Structure</th><th>Built-up (sq ft)</th></tr>' + fls.map(x => '<tr><td>' + esc(x.fl) + '</td><td>' + esc(x.st || "—") + '</td><td>' + esc(x.bua || "—") + '</td></tr>').join("") + '<tr><td class="k" colspan="2">Total built-up</td><td><b>' + (+tot.toFixed(2)) + '</b></td></tr></table>'; }
-  return '<div class="blk sk"><div class="s">PLOT SKETCH (not to scale)</div><div style="padding:6px 0">' + sv + '</div>' + tb + '</div>';
-};
+const sketchBlk = v => { const sv = sketchSvg(v); return sv ? '<div class="blk sk"><div class="s">PLOT SKETCH (not to scale)</div><div style="padding:6px 0">' + sv + '</div></div>' : ""; };
 
 const pdfName = v => ((v.applicant || "Visit") + " " + fmtD(v.visitDate)).replace(/[^\p{L}\p{N} ()._-]/gu, "").trim() + ".pdf";
 async function makePdf(v, share) {
