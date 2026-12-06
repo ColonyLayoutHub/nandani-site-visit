@@ -513,17 +513,24 @@ function drawStaff(ed) {
 const placeOf = v => String(v.village || v.teh || v.dist || "Site").trim();
 const monLabel = mo => { const d = new Date(mo + "-01T00:00:00"); return d.toLocaleDateString("en-US", { month: "long", year: "numeric" }).toUpperCase(); };
 const r1 = x => Math.round(x * 10) / 10;
-// Shortest road distance (km) for a bike: every leg is routed on its own and the shortest of the alternative road routes is taken
+// Shortest road distance (km) for a motorbike: Valhalla "motor_scooter" (shortest, best of the alternatives); fallbacks: OSM bike routing, OSRM car
 async function legKm(a, b) {
-  const key = [a, b].map(p => (+p.lat).toFixed(5) + "," + (+p.lng).toFixed(5)).join(";"), cache = LS.get("kmc2", {});
+  const key = [a, b].map(p => (+p.lat).toFixed(5) + "," + (+p.lng).toFixed(5)).join(";"), cache = LS.get("kmc3", {});
   if (cache[key] != null) return { km: cache[key], approx: false };
+  const done = km => { cache[key] = km; try { LS.set("kmc3", cache); } catch (e) { } return { km, approx: false }; };
   for (let t = 0; t < 2; t++) {
     try {
-      const r = await fetch("https://router.project-osrm.org/route/v1/driving/" + a.lng + "," + a.lat + ";" + b.lng + "," + b.lat + "?overview=false&alternatives=3");
+      const r = await fetch("https://valhalla1.openstreetmap.de/route", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ locations: [{ lat: +a.lat, lon: +a.lng }, { lat: +b.lat, lon: +b.lng }], costing: "motor_scooter", costing_options: { motor_scooter: { shortest: true } }, alternates: 2 }) });
       const j = await r.json();
-      if (j.code === "Ok" && j.routes && j.routes.length) { const km = r1(Math.min(...j.routes.map(x => x.distance)) / 1000); cache[key] = km; try { LS.set("kmc2", cache); } catch (e) { } return { km, approx: false }; }
+      if (j.trip && j.trip.summary) return done(r1(Math.min(j.trip.summary.length, ...(j.alternates || []).map(x => x.trip.summary.length))));
     } catch (e) { }
-    await new Promise(r => setTimeout(r, 600));
+    await new Promise(r => setTimeout(r, 500));
+  }
+  for (const base of ["https://routing.openstreetmap.de/routed-bike", "https://router.project-osrm.org"]) {
+    try {
+      const r = await fetch(base + "/route/v1/driving/" + a.lng + "," + a.lat + ";" + b.lng + "," + b.lat + "?overview=false&alternatives=3"); const j = await r.json();
+      if (j.code === "Ok" && j.routes && j.routes.length) return done(r1(Math.min(...j.routes.map(x => x.distance)) / 1000));
+    } catch (e) { }
   }
   return { km: r1(distM(a, b) / 1000 * 1.3), approx: true };
 }
@@ -549,7 +556,7 @@ async function calcUser(u, mo) {
 }
 function vFuel() {
   setTimeout(() => { $("#fgo").onclick = fuelRun; fuelRun(); });
-  return '<div class="card"><div class="row" style="gap:8px"><input type="month" id="fm" value="' + (S.fuelMo || today().slice(0, 7)) + '" style="flex:1"><button class="btn" id="fgo">Show</button></div><div class="mute" style="margin-top:6px">Base → visit 1 → visit 2 → … → base. Shortest road km for a bike (from visit geo tags).</div></div><div id="fout"></div>';
+  return '<div class="card"><div class="row" style="gap:8px"><input type="month" id="fm" value="' + (S.fuelMo || today().slice(0, 7)) + '" style="flex:1"><button class="btn" id="fgo">Show</button></div><div class="mute" style="margin-top:6px">Base → visit 1 → visit 2 → … → base. Shortest road km for a motorbike (from visit geo tags).</div></div><div id="fout"></div>';
 }
 async function fuelRun() {
   const mo = $("#fm").value || today().slice(0, 7); S.fuelMo = mo; const out = $("#fout");
