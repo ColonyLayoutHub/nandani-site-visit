@@ -188,7 +188,13 @@ async function reverse(g) {   // fill village / tehsil / district from location 
     const fill = (k, v) => { const el = $('[data-k="' + k + '"]'); if (el && !el.value && v) { el.value = v; el.style.background = "#fffbe6"; } };
     fill("village", a.village || a.suburb || a.neighbourhood || a.hamlet || a.town || a.city);
     fill("teh", a.county || a.subdistrict || a.town || a.city_district);
-    fill("pin", String(a.postcode || "").replace(/\D/g, "").slice(0, 6));
+    let pc = String(a.postcode || "").replace(/\D/g, "").slice(0, 6);
+    if (pc.length !== 6) {   // OpenStreetMap often has no pin code for villages: try other free services
+      const srcs = [() => fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + g.lat + "&longitude=" + g.lng + "&localityLanguage=en").then(r => r.json()).then(j => j.postcode),
+        () => fetch("https://photon.komoot.io/reverse?lat=" + g.lat + "&lon=" + g.lng).then(r => r.json()).then(j => j.features && j.features[0] && j.features[0].properties.postcode)];
+      for (const f of srcs) { try { const c = String(await f() || "").replace(/\D/g, ""); if (c.length === 6) { pc = c; break; } } catch (e) { } }
+    }
+    if (pc.length === 6) fill("pin", pc);
     fill("dist", (a.state_district || "").replace(/ District$/, ""));
     saveDraft();
   } catch (e) { }
