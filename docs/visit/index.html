@@ -106,7 +106,7 @@ const OPT = {
 };
 const SECS = [
   { t: "Applicant", f: [["applicant", "Applicant name", "", 1], ["so", "S/o / W/o"], ["mobile", "Mobile no.", "tel", 1], ["bank", "Bank / Client", BANKS, 1], ["visitType", "Visit type", OPT.visitType, 1], ["propType", "Type of property", ["Building", "Plot", "Flat"]]] },
-  { t: "Person met", f: [["personType", "Person met at site", ["Self", "Other"]], ["personMet", "Name of person met", "", 0, "personType:!Self"], ["relation", "Relation", OPT.relation], ["personMobile", "Contact no.", "tel", 0, "personType:!Self"]] },
+  { t: "Person met", f: [["personType", "Person met at site", ["Self", "Other"]], ["personMet", "Name of person met", "", 0, "personType:!Self"], ["relation", "Relation", OPT.relation, 0, "personType:!Self"], ["personMobile", "Contact no.", "tel", 0, "personType:!Self"]] },
   { t: "Address at site", f: [["hn", "HN / Plot no."], ["wn", "Ward no."], ["gali", "Gali / Mohalla"], ["village", "Village / Colony"], ["teh", "Teh / Post"], ["dist", "District"], ["landmark", "Landmark"], ["pin", "Pin code", "pin"]] },
   { t: "Type of property", f: [["structure", "Structure type", OPT.structure], ["use", "Use (Resi/Com/Mix/Ind)", OPT.use], ["locClass", "Mid / Low / High", OPT.locClass], ["locType", "Locality Resi / Comm", OPT.locType], ["occupied", "Occupied by", OPT.occ], ["occName", "Occupied person name"], ["tenure", "Tenure"], ["age", "Age of property (yrs)", "num"], ["floors", "No. of floors", OPT.floors], ["onFloor", "Located on floor"], ["slab", "Slab type", OPT.slab], ["toiletKitchen", "Toilet & kitchen avail.", OPT.yn], ["proposedWork", "Proposed work if any"], ["workStage", "Work stage"], ["exteriors", "Exteriors of property"]] },
   { t: "Four boundaries as per site", f: [["bE", "East"], ["bW", "West"], ["bN", "North"], ["bS", "South"]] },
@@ -279,7 +279,7 @@ async function submit() {
   if (!ADMIN && !d.visitType) miss.push("visit type");
   if (!ADMIN && !S.edit) d.visitDate = today();
   if (miss.length) { toast("Please fill: " + miss.join(", "), 4500); return; }
-  if (d.personType === "Self") { d.personMet = ""; d.personMobile = ""; }
+  if (d.personType === "Self") { d.personMet = ""; d.personMobile = ""; d.relation = ""; }
   if (d.propType === "Plot") { SECS.forEach(sc => { if (sc.t === "Type of property") sc.f.forEach(f => delete d[f[0]]); }); d.flr = {}; }
   d.fl = floorsOf(d); delete d.flr;
   if (S.edit) {
