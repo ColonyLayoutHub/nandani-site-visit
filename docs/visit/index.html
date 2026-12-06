@@ -413,6 +413,7 @@ async function wbInit(imag, base) {
   const yr = {}; list.forEach(x => { const y = x[0].slice(0, 4); if (!yr[y] || x[0] > yr[y][0]) yr[y] = x; });
   sel.innerHTML = '<option value="">🛰 Latest</option>' + Object.keys(yr).sort().reverse().map(y => '<option value="' + yr[y][1] + '" title="' + yr[y][0] + '">' + y + '</option>').join("");
   sel.onchange = () => {
+    imag.options.maxNativeZoom = sel.value ? 17 : 18;
     imag.setUrl(sel.value ? "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/" + sel.value + "/{z}/{y}/{x}" : base);
     if (sel.value && S.map && !S.map.hasLayer(imag)) { /* switch to satellite so the change is visible */
       const inp = document.querySelectorAll(".leaflet-control-layers-base input")[1]; if (inp) inp.click();
@@ -425,7 +426,7 @@ function drawMap() {
   S.map = L.map("map").setView([24.07, 75.07], 9);
   const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
   const WB0 = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-  const imag = L.tileLayer(WB0, { maxZoom: 19, attribution: "Imagery © Esri" });
+  const imag = L.tileLayer(WB0, { maxZoom: 20, maxNativeZoom: 18, attribution: "Imagery © Esri" });
   const sat = L.layerGroup([imag,
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 })]);
   osm.addTo(S.map); L.control.layers({ "🗺 Map": osm, "🛰 Satellite": sat }, null, { position: "topright", collapsed: false }).addTo(S.map);
