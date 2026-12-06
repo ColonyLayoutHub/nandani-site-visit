@@ -209,7 +209,8 @@ const EX = { applicant: "Ramesh Patidar", so: "S/o Mohanlal Patidar", mobile: "9
   visitBy: "Sandeep Patidar", bua: "800", struct: "RCC", interior: "Tiles / PCC / Stone", comp: "2 Room + Kitchen", stage: "Completed" };
 const ph = k => EX[k] ? ' placeholder="e.g. ' + esc(EX[k]) + '"' : '';
 function inp(k, l, t, req, dep) {
-  const v = S.draft[k] != null ? S.draft[k] : "";
+  let v = S.draft[k] != null ? S.draft[k] : "";
+  if (k === "propType" && !v) v = "Building";   // default
   let x;
   if (k === "bank") x = '<input data-k="bank" list="bankList" placeholder="e.g. InCred / Cred (list or type)" value="' + esc(v) + '"><datalist id="bankList">' + BANKS.filter(b => b !== "Other").map(b => '<option value="' + esc(b) + '">').join("") + '</datalist>';
   else if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value="">— Select —</option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
