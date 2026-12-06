@@ -217,7 +217,7 @@ function inp(k, l, t, req, dep) {
   else if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value="">— Select —</option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
   else if (t === "area") x = '<textarea data-k="' + k + '"' + ph(k) + '>' + esc(v) + '</textarea>';
   else x = '<input data-k="' + k + '" type="' + (t === "tel" ? "tel" : "text") + '"' + (t === "tel" ? ' inputmode="numeric" maxlength="10"' : '') + ph(k) + ' value="' + esc(v) + '">';
-  const ex = (k === "remarks" ? '<div class="row aib" style="margin-top:6px;gap:6px">' + (k === "remarks" ? '<button type="button" class="btn gh" data-ai="remark" style="flex:1">✨ AI se remarks likho</button>' : '') + '<button type="button" class="btn gh" data-mic="' + k + '" data-lang="hi-IN">🎤 हिंदी</button><button type="button" class="btn gh" data-mic="' + k + '" data-lang="en-IN">🎤 English</button></div>' : '');
+  const ex = (k === "remarks" ? '<div class="row aib" style="margin-top:6px;gap:6px">' + (k === "remarks" ? '<button type="button" class="btn gh" data-ai="remark" style="flex:1">🔄 Regenerate remark</button>' : '') + '<button type="button" class="btn gh" data-mic="' + k + '" data-lang="hi-IN">🎤 हिंदी</button><button type="button" class="btn gh" data-mic="' + k + '" data-lang="en-IN">🎤 English</button></div>' : '');
   return '<div class="f' + (t === "area" ? " w" : "") + '"' + (dep ? ' data-dep="' + dep + '"' : '') + '><label>' + esc(l) + (req ? " <i>*</i>" : "") + '</label>' + x + ex + '</div>';
 }
 function vNew() {
@@ -292,10 +292,10 @@ document.addEventListener("click", e => {
   if (b.dataset.mic) return micStart(b);
   if (b.dataset.ai === "bill") return $("#aiBillF").click();
   if (b.dataset.ai === "remark") aiBusy(b, async () => {
-    const sm = formSummary(); if (sm.split("\n").length < 3) { toast("Pehle kuch details bharo (road, floors, boundaries…) — phir AI remarks likhega", 5000); return; }
-    const ta = $('[data-k="remarks"]'); if (ta.value.trim() && !confirm("Purane remarks hata kar AI wale likhun?")) return;
-    const j = await aiPost({ task: "remark", data: sm }); if (!j.ok) { toast(j.error, 5000); return; }
-    ta.value = j.text; saveDraft(); toast("Remarks ready — ek baar padh kar edit kar lo", 4500);
+    const ta = $('[data-k="remarks"]'), cur = ta.value.trim(), sm = formSummary();
+    if (!cur && sm.split("\n").length < 3) { toast("Pehle kuch details bharo (road, floors, boundaries…) ya remark likho — phir Regenerate dabao", 5000); return; }
+    const j = await aiPost({ task: "remark", data: sm, text: cur }); if (!j.ok) { toast(j.error, 5000); return; }
+    ta.value = j.text; saveDraft(); toast(cur ? "Grammar aur language theek kar di — ek baar padh lo" : "Remarks ready — ek baar padh kar edit kar lo", 4500);
   });
 });
 document.addEventListener("change", async e => {

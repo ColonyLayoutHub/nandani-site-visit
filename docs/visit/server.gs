@@ -322,8 +322,13 @@ function ai_(b) {
       { inline_data: { mime_type: b.mime || 'image/jpeg', data: b.img } }];
     cfgGen = { responseMimeType: 'application/json', temperature: 0 };
   } else if (b.task === 'remark') {
-    var d = String(b.data || '').slice(0, 5000); if (!d) return { ok: false, error: 'No details to write remarks from' };
-    parts = [{ text: 'You help a property valuation field engineer in India write the "Remarks of visitor" for a site visit report. ' +
+    var d = String(b.data || '').slice(0, 5000), tx = String(b.text || '').slice(0, 3000).trim();
+    if (tx) parts = [{ text: 'Correct the grammar, spelling and wording of this site-visit remark written by a field engineer. ' +
+      'Keep the same language as written: Hindi stays Hindi (Devanagari), English stays English, mixed Hindi-English stays mixed. ' +
+      'Keep the meaning and facts exactly; do not add or remove any fact. Keep it short and formal. If it has numbered points keep the numbering. ' +
+      'Plain text only, no markdown, no explanation.\n\nTEXT:\n' + tx }];
+    else if (!d) return { ok: false, error: 'No details to write remarks from' };
+    else parts = [{ text: 'You help a property valuation field engineer in India write the "Remarks of visitor" for a site visit report. ' +
       'Use ONLY the facts below; never invent or assume anything that is not listed. Write 5 to 6 short numbered points in simple formal English, one line each ' +
       '(property type and construction/floors, road and locality, boundaries, risks if any, general observation). Skip a point if there are no facts for it. ' +
       'No heading, no markdown, no bold. Plain text, each point like "1. ...".\n\nFACTS:\n' + d }];
