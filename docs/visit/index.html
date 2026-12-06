@@ -244,7 +244,7 @@ function riskRow(k, r) {
 function floorRow(k, r) {
   const used = r.floor || "";
   return '<div class="flb" style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px"><div class="row"><div class="f" style="flex:1"><label>Floor</label><select data-k="flr.' + k + '.floor"><option value="">Select floor</option>' + FCOLS.map(c => '<option value="' + c + '"' + (c === used ? " selected" : "") + '>' + FNAME[c] + '</option>').join("") + '</select></div><button class="btn gh" data-del style="align-self:flex-end;padding:6px 12px">✕</button></div><div class="g" style="margin-top:8px">' +
-    FROWS.map(([rk, rl]) => '<div class="f"><label>' + esc(rl) + '</label><input data-k="flr.' + k + '.' + rk + '"' + (rk === "bua" ? ' inputmode="decimal"' : '') + ph(rk) + ' value="' + esc(r[rk] || "") + '"></div>').join("") + '</div></div>';
+    FROWS.map(([rk, rl]) => '<div class="f"><label>' + esc(rl) + '</label><input data-k="flr.' + k + '.' + rk + '"' + '' + ph(rk) + ' value="' + esc(r[rk] || "") + '"></div>').join("") + '</div></div>';
 }
 const floorsOf = d => { const fl = {}; Object.values(d.flr || {}).forEach(r => { if (r && r.floor) { const x = { ...r }; delete x.floor; let k = r.floor, n = 1; while (fl[k]) k = r.floor + "-" + (++n); fl[k] = x; } }); return fl; };
 const flBase = k => String(k).replace(/-\d+$/, "");
