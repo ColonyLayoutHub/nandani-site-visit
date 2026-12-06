@@ -427,7 +427,7 @@ function sketchSvg(v) {
     s += '' + txt(cx, h0, ["HOUSE"], "middle", 19, "#1b2a4a", 1) +
       '<line x1="' + (X + 12) + '" y1="' + (h0 + 8) + '" x2="' + (XR - 12) + '" y2="' + (h0 + 8) + '" stroke="#9aa6bd" stroke-width="1"/>' +
       rows.map((r, n) => txt(cx, y1 + 10 + n * lh, [r], "middle", fs, "#1b2a4a", 0)).join("") +
-      (area ? txt(cx, YB - 10, ["Plot area: " + area + " sq ft"], "middle", Math.min(fs, 12), "#2f7a3a", 1) : "");
+      "";
   } else s += txt(cx, Y + ph / 2 - 6, ["PLOT"], "middle", 18, "#1b2a4a", 1) + (area ? txt(cx, Y + ph / 2 + 18, ["Area: " + area + " sq ft"], "middle", 15, "#2f7a3a", 1) : "");
   // dimensions
   const wl = ft(v.plotW), ll = ft(v.plotL);
@@ -441,7 +441,7 @@ function sketchSvg(v) {
   // compass
   const ccx = 90, ccy = 90, ang = { top: 0, right: 90, bottom: 180, left: 270 }[at.N];
   s += '<g transform="translate(' + ccx + ' ' + ccy + ')"><circle r="44" fill="#fff" stroke="#1b2a4a" stroke-width="1.5"/><g transform="rotate(' + ang + ')"><polygon points="0,-38 8,0 -8,0" fill="#c0392b"/><polygon points="0,38 8,0 -8,0" fill="#1b2a4a" opacity=".35"/></g>' +
-    ["top", "right", "bottom", "left"].map(p => { const d = POS[p], x = { top: 0, right: 58, bottom: 0, left: -58 }[p], y = { top: -52, right: 5, bottom: 64, left: 5 }[p]; return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-size="' + (d === "N" ? 18 : 14) + '" font-weight="' + (d === "N" ? 800 : 600) + '" fill="' + (d === "N" ? "#c0392b" : "#1b2a4a") + '">' + d + '</text>'; }).join("") + '</g>';
+    ["top", "right", "bottom", "left"].filter(p => POS[p] === "N").map(p => { const d = POS[p], x = { top: 0, right: 58, bottom: 0, left: -58 }[p], y = { top: -52, right: 5, bottom: 64, left: 5 }[p]; return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-size="' + (d === "N" ? 18 : 14) + '" font-weight="' + (d === "N" ? 800 : 600) + '" fill="' + (d === "N" ? "#c0392b" : "#1b2a4a") + '">' + d + '</text>'; }).join("") + '</g>';
   s += '<text x="380" y="672" text-anchor="middle" font-size="12" fill="#7a8396">Sketch is not to scale · road side is always drawn at the bottom · compass shows the true directions</text>';
   return s + '</svg>';
 }
