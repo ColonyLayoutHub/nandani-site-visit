@@ -410,7 +410,8 @@ async function wbInit(imag, base) {
     if (out.length > 5) list = out.sort((a, b) => b[0] < a[0] ? -1 : 1);
   } catch (e) {}
   if (!$("#wb")) return;
-  sel.innerHTML = '<option value="">🛰 Latest</option>' + list.map(x => '<option value="' + x[1] + '">' + x[0] + '</option>').join("");
+  const yr = {}; list.forEach(x => { const y = x[0].slice(0, 4); if (!yr[y] || x[0] > yr[y][0]) yr[y] = x; });
+  sel.innerHTML = '<option value="">🛰 Latest</option>' + Object.keys(yr).sort().reverse().map(y => '<option value="' + yr[y][1] + '" title="' + yr[y][0] + '">' + y + '</option>').join("");
   sel.onchange = () => {
     imag.setUrl(sel.value ? "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/" + sel.value + "/{z}/{y}/{x}" : base);
     if (sel.value && S.map && !S.map.hasLayer(imag)) { /* switch to satellite so the change is visible */
