@@ -137,7 +137,7 @@ function render() {
   $("#nav").innerHTML = [["dash", "📊 Dashboard"], ["new", "➕ New visit"], ["map", "🗺 Map"], ["fuel", "⛽ Fuel"], ...(ADMIN ? [["staff", "👥 Staff"]] : []), ["list", (ADMIN ? "📋 All visits" : "📋 My visits") + (pend ? " (" + pend + " pending)" : "")], ["set", "⚙"]].map(t => '<a href="#' + t[0] + '" class="' + (S.view === t[0] ? "on" : "") + '">' + t[1] + '</a>').join("");
   $("#net").textContent = navigator.onLine ? "" : "Offline";
   const app = $("#app");
-  if (S.view === "new") { app.innerHTML = vNew(); bindNew(); if (!S.geo && !S.edit) getGeo(); }
+  if (S.view === "new") { app.innerHTML = vNew(); bindNew(); }
   if (S.view === "view") { const id = location.hash.slice(3); S.current = S.list.find(v => v.id === id); app.innerHTML = vView(S.current); }
   if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><select id="wb" class="btn gh" title="Satellite imagery date" style="max-width:150px"><option value="">🛰 Latest</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Live location</button>' + '' + '</div><div class="row" style="margin-bottom:8px;gap:6px"><input id="gs" placeholder="Geo tag (22.7196, 75.8577) or name / mobile" style="flex:1;min-width:0"><button class="btn" id="gsb">🔍 Search</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Tap a marker to view the case. Every pin also opens in Google Maps.</div>'; drawMap(); }
   if (S.view === "list") { app.innerHTML = vList(); }
@@ -176,7 +176,8 @@ function helpBox(kind) {
 }
 function paintGeo(msg) {
   const el = $("#geo"); if (!el) return; const g = S.geo;
-  if (g && g.saved) { el.innerHTML = '<div class="d"><b class="ok">📍 ' + g.lat + ', ' + g.lng + '</b><br>Previously saved location — it will not change automatically while editing · <a target="_blank" href="' + gmap(g) + '">Google Map</a></div><button class="btn gh" id="geoBtn">📍 Get new location</button>'; $("#geoBtn").onclick = () => { if (confirm("Replace it with the current GPS location?")) getGeo(true); }; return; }
+  if (g && g.saved) { el.innerHTML = '<div class="d"><b class="ok">📍 ' + g.lat + ', ' + g.lng + '</b><br>Saved geo-tag · <a target="_blank" href="' + gmap(g) + '">Google Map</a><br><span class="mute">To change it, write a new geo-tag below.</span></div>'; return; }
+  if (!g) { el.innerHTML = ""; return; }
   el.innerHTML = '<div class="d">' + (g ? '<b class="ok">📍 ' + g.lat + ', ' + g.lng + '</b><br>Accuracy ±' + g.acc + ' m · ' + new Date(g.t).toLocaleTimeString("en-IN") + ' · <a target="_blank" href="' + gmap(g) + '">Google Map</a>' + (g.acc > 50 ? '<br><span class="bad">Low accuracy — wait 10 sec and try again</span>' : '') : (msg ? esc(msg) : '<span class="bad">' + esc(S.geoErr || "Location not captured") + '</span>')) + '</div><button class="btn o" id="geoBtn">' + (g ? "↻ Again" : "📍 Get location") + '</button>';
   $("#geoBtn").onclick = () => getGeo(true);
 }
@@ -210,7 +211,7 @@ function inp(k, l, t, req, dep) {
   return '<div class="f' + (t === "area" ? " w" : "") + '"' + (dep ? ' data-dep="' + dep + '"' : '') + '><label>' + esc(l) + (req ? " <i>*</i>" : "") + '</label>' + x + '</div>';
 }
 function vNew() {
-  let h = (S.edit ? '<div class="card" style="border:2px solid #e8772e"><b>✏ Editing:</b> ' + esc(S.draft.applicant || "") + ' <span class="mute">(' + esc(S.edit.id) + ')</span><div class="mute">Make your changes and tap "Update visit" below. Cancel changes nothing.</div></div>' : '') + '<div class="card"><h2>Geo-tag</h2><div class="geo" id="geo"></div><div class="f" style="margin-top:10px"><label>Manual geo-tag (lat, long or Google Maps link) — if filled, this will be saved</label><input data-k="geoManual" id="mgeo" placeholder="e.g. 24.0734, 75.0693" value="' + esc(S.draft.geoManual || "") + '"><div id="mgeoMsg" class="mute"></div></div></div>';
+  let h = (S.edit ? '<div class="card" style="border:2px solid #e8772e"><b>✏ Editing:</b> ' + esc(S.draft.applicant || "") + ' <span class="mute">(' + esc(S.edit.id) + ')</span><div class="mute">Make your changes and tap "Update visit" below. Cancel changes nothing.</div></div>' : '') + '<div class="card"><h2>Geo-tag</h2><div class="geo" id="geo"></div><div class="f" style="margin-top:10px"><label>Geo-tag (lat, long or Google Maps link) <i>*</i></label><input data-k="geoManual" id="mgeo" placeholder="e.g. 24.0734, 75.0693" value="' + esc(S.draft.geoManual || "") + '"><div id="mgeoMsg" class="mute"></div></div></div>';
   SECS.forEach(s => {
     h += '<div class="card"><h2>' + esc(s.t) + '</h2>';
     if (s.f) h += '<div class="g">' + s.f.map(f => inp(f[0], f[1], f[2], f[3], f[4])).join("") + '</div>';
@@ -250,7 +251,7 @@ function saveDraft() { if (S.view !== "new") return; S.draft = collect(); if (!S
 function bindNew() {
   paintGeo();
   const app = $("#app");
-  app.oninput = e => { if (e.target.id === "mgeo") { const g = parseGeo(e.target.value); $("#mgeoMsg").innerHTML = !e.target.value ? "" : g ? '<span class="ok">✓ ' + g.lat + ', ' + g.lng + ' — <a target="_blank" href="' + gmap(g) + '">view on map</a></span>' : '<span class="bad">Not understood — write like: 24.0734, 75.0693</span>'; } if (["plotL", "plotW"].includes(e.target.dataset.k)) { const a = lw(); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
+  app.oninput = e => { if (e.target.id === "mgeo") { const g = parseGeo(e.target.value); if (g) { const key = g.lat + "," + g.lng; if (S.rkey !== key) { S.rkey = key; clearTimeout(S.rt); S.rt = setTimeout(() => reverse(g), 900); } } $("#mgeoMsg").innerHTML = !e.target.value ? "" : g ? '<span class="ok">✓ ' + g.lat + ', ' + g.lng + ' — <a target="_blank" href="' + gmap(g) + '">view on map</a></span>' : '<span class="bad">Not understood — write like: 24.0734, 75.0693</span>'; } if (["plotL", "plotW"].includes(e.target.dataset.k)) { const a = lw(); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
   app.onchange = e => { const k = e.target.dataset.k || ""; if (/^flr\..+\.floor$/.test(k) && e.target.value && $$('#floors select[data-k$=".floor"]').filter(x => x.value === e.target.value).length > 3) { toast(e.target.value + " can be selected at most 3 times", 4000); e.target.value = ""; } if (/^risk\..+\.type$/.test(k)) { const row = e.target.closest(".rk"), t = e.target.value; row.querySelector("[data-k$='.name']").style.display = t === "Other" ? "" : "none"; row.querySelector("[data-k$='.note']").style.display = t && t !== "No risk" ? "" : "none"; } deps(); saveDraft(); };
   app.onclick = e => { if (e.target.id === "addFloor") { $("#floors").insertAdjacentHTML("beforeend", floorRow("f" + Date.now().toString(36), {})); $("#floors").lastElementChild.querySelector("select").focus(); saveDraft(); } if (e.target.id === "addRisk") { $("#risks").insertAdjacentHTML("beforeend", riskRow("c" + Date.now().toString(36), {})); $("#risks").lastElementChild.querySelector("input").focus(); saveDraft(); } if (e.target.dataset.del != null) { (e.target.closest(".flb") || e.target.closest(".row")).remove(); saveDraft(); } };
   deps();
@@ -261,8 +262,8 @@ async function submit() {
   const miss = [];
   const man = parseGeo(d.geoManual);
   if (d.geoManual && !man) { toast("Manual geo-tag is invalid — write like: 24.0734, 75.0693", 5000); return; }
-  let geo = man || S.geo; if (geo && geo.saved) { geo = { ...geo }; delete geo.saved; }
-  if (!geo) miss.push("location (auto or manual)");
+  let geo = man || (S.edit ? S.geo : null); if (geo && geo.saved) { geo = { ...geo }; delete geo.saved; }
+  if (!geo) miss.push("geo-tag");
   if (!d.applicant) miss.push("applicant name");
   if (!/^\d{10}$/.test(d.mobile || "")) miss.push("10 digit mobile");
   if (!d.visitBy) miss.push("visit done by");
@@ -285,7 +286,7 @@ async function submit() {
     return;
   }
   LS.set("by", d.visitBy);
-  const v = { ...d, uid: (sess() || {}).uid || "", id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), geo, geoAuto: man && S.geo ? S.geo : null, createdAt: Date.now(), plotArea: d.plotArea || lw(d) || "" };
+  const v = { ...d, uid: (sess() || {}).uid || "", id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), geo, geoAuto: null, createdAt: Date.now(), plotArea: d.plotArea || lw(d) || "" };
   const dup = dupOf(v);
   if (dup) { toast("This case (" + dup.applicant + ") is already saved at this location — no duplicate entry will be made", 5500); location.hash = "v-" + dup.id; return; }
   S.list.unshift(v); LS.set("visits", S.list.slice(0, 500));
