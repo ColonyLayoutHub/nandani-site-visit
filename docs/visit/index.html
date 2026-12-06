@@ -40,7 +40,7 @@ textarea[data-k="remarks"]{min-height:170px}
 .fl{width:100%;border-collapse:collapse}.fl th,.fl td{border:1px solid var(--line);padding:3px;font-size:12px}
 .fl th{background:#f3f5fa;text-align:left}.fl input{width:100%;border:0;padding:9px 4px;min-width:92px;background:transparent}
 .tw{overflow-x:auto}
-#map{height:calc(100vh - 210px);min-height:360px;border-radius:12px;border:1px solid var(--line)}
+#map{height:calc(100dvh - 290px);min-height:300px;border-radius:12px;border:1px solid var(--line)}
 .item{display:flex;gap:10px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.item:last-child{border:0}
 .item .t{font-weight:700}.tag{font-size:11px;padding:2px 7px;border-radius:5px;background:#eef1f7;color:var(--navy2);font-weight:600}
 .tag.p{background:#fff1e3;color:#a64b00}
@@ -140,7 +140,7 @@ function render() {
   const app = $("#app");
   if (S.view === "new") { app.innerHTML = vNew(); bindNew(); }
   if (S.view === "view") { const id = location.hash.slice(3); S.current = S.list.find(v => v.id === id); app.innerHTML = vView(S.current); }
-  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><select id="wb" class="btn gh" title="Satellite imagery date" style="max-width:150px"><option value="">🛰 Latest</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Live location</button>' + '' + '</div><div class="row" style="margin-bottom:8px;gap:6px"><input id="gs" placeholder="Geo tag (22.7196, 75.8577) or name / mobile" style="flex:1;min-width:0"><button class="btn" id="gsb">🔍 Search</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Tap a marker to view the case. Every pin also opens in Google Maps.</div>'; drawMap(); }
+  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600;padding:10px 8px"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><select id="wb" class="btn gh" title="Satellite imagery date" style="max-width:120px;padding:10px 8px"><option value="">🛰 Latest</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Live</button>' + '' + '</div><div class="row" style="margin-bottom:8px;gap:6px"><input id="gs" placeholder="Geo tag (22.7196, 75.8577) or name / mobile" style="flex:1;min-width:0"><button class="btn" id="gsb">🔍 Search</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Tap a marker to view the case. Every pin also opens in Google Maps.</div>'; drawMap(); }
   if (S.view === "list") { app.innerHTML = vList(); }
   if (S.view === "set") { app.innerHTML = vSet(); }
   if (S.view === "dash") { app.innerHTML = vDash(); }
@@ -481,6 +481,11 @@ function vList() {
 }
 
 /* ======= map ======= */
+function fitMapH() {   // the map must end inside the screen, so the search row above it is always visible
+  const m = $("#map"); if (!m) return; window.scrollTo(0, 0);
+  const h = Math.max(280, Math.floor((window.visualViewport ? window.visualViewport.height : window.innerHeight) - m.getBoundingClientRect().top - 24));
+  m.style.height = h + "px"; if (S.map) S.map.invalidateSize();
+}
 /* Esri Wayback: choose the satellite imagery date */
 const WB_FALLBACK = [["2026-11-18",3692],["2026-10-29",43291],["2026-09-24",63116],["2026-08-05",26334],["2026-06-30",32246],["2026-05-28",10842],["2026-04-30",49059],["2026-03-26",22869],["2026-02-26",64001],["2026-01-29",22252],["2025-12-18",13192],["2025-11-20",51127]];
 async function wbInit(imag, base) {
@@ -507,6 +512,7 @@ async function wbInit(imag, base) {
 function drawMap() {
   if (!window.L) { $("#map").innerHTML = '<div style="padding:20px">Map did not load — check internet.</div>'; return; }
   S.map = L.map("map").setView([24.07, 75.07], 9);
+  fitMapH(); if (!S.fitBound) { S.fitBound = true; window.addEventListener("resize", () => { if (S.map) fitMapH(); }); window.addEventListener("orientationchange", () => setTimeout(() => { if (S.map) fitMapH(); }, 300)); }
   const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
   const WB0 = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
   const imag = L.tileLayer(WB0, { maxZoom: 20, maxNativeZoom: 18, attribution: "Imagery © Esri" });
@@ -552,7 +558,7 @@ function startLive() {   // one-shot: only when "Live location" is tapped; map i
   if (!navigator.geolocation) { toast("Location is not supported on this phone"); return; }
   const b = $("#me"); if (b) { b.disabled = true; b.textContent = "📍 Searching…"; }
   navigator.geolocation.getCurrentPosition(p => {
-    if (b) { b.disabled = false; b.textContent = "📍 Live location"; }
+    if (b) { b.disabled = false; b.textContent = "📍 Live"; }
     const ll = [p.coords.latitude, p.coords.longitude], acc = Math.round(p.coords.accuracy || 0);
     if (!S.map) return;
     if (!S.liveDot) {
@@ -561,7 +567,7 @@ function startLive() {   // one-shot: only when "Live location" is tapped; map i
     } else { S.liveDot.setLatLng(ll); S.liveAcc.setLatLng(ll).setRadius(acc); }
     S.liveDot.bindPopup("Aapki live location (±" + acc + " m)");
     S.follow = true; S.map.setView(ll, 17);
-  }, e => { if (b) { b.disabled = false; b.textContent = "📍 Live location"; } helpBox(e.code === 1 ? "denied" : "off"); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  }, e => { if (b) { b.disabled = false; b.textContent = "📍 Live"; } helpBox(e.code === 1 ? "denied" : "off"); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 }
 function stopLive() { S.liveDot = S.liveAcc = null; S.follow = false; }
 function kml() {
