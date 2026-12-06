@@ -32,6 +32,7 @@ input::placeholder,textarea::placeholder{color:#a7afc0;font-style:italic}
 .btn.big{width:100%;font-size:17px;padding:15px}
 .btn:disabled{opacity:.5}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{flex:1}
+textarea[data-k="remarks"]{min-height:170px}
 .geo{display:flex;gap:10px;align-items:center}
 .geo .d{flex:1;font-size:13px}.geo .d b{font-size:15px}
 .ok{color:var(--green)}.bad{color:var(--red)}.mute{color:var(--mute);font-size:12px}
@@ -113,7 +114,7 @@ const SECS = [
   { t: "Plot", f: [["plotW", "Width (ft)", "num"], ["plotL", "Length (ft)", "num"], ["plotArea", "Plot area (sqft) — auto / manual", "num"]], floors: true },
   { t: "Locality", f: [["roadType", "Type of Road", OPT.road], ["roadWidth", "Road Width (ft)", "num"], ["demarcation", "Demarcation of plot", ["None", "Temporary", "Permanent", "Partial"], 0, "propType:Plot"], ["meter", "Electricity Meter", OPT.yn, 0, "propType:!Plot"], ["meterNo", "Meter No.", "", 0, "meter&propType:!Plot"], ["bill", "Electricity Bill", OPT.yn, 0, "propType:!Plot"], ["custNo", "Customer No.", "", 0, "bill&propType:!Plot"]] },
   { t: "Risks", risk: [["nala", "Nala"], ["ht", "HT line"], ["grave", "Grave yard"], ["river", "River bank"], ["master", "As per master plan"], ["negative", "Negative area"]] },
-  { t: "Remarks & rates", f: [["remarks", "Remarks of visitor (Hindi chalega)", "area"], ["landRate", "Land rate in locality (₹/sqft)", "num"], ["unitValue", "House / unit value in locality (₹)", "num"]] }
+  { t: "Remarks & rates", f: [["landRate", "Land rate in locality (₹/sqft)", "num"], ["unitValue", "House / unit value in locality (₹)", "num"], ["remarks", "Remarks of visitor (Hindi chalega)", "area"]] }
 ];
 const FCOLS = ["Basement", "GF", "FF", "SF", "TF"];
 const FNAME = { Basement: "Basement", GF: "Ground Floor (GF)", FF: "First Floor (FF)", SF: "Second Floor (SF)", TF: "Third Floor (TF)" };
