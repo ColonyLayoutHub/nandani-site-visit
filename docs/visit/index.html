@@ -367,7 +367,7 @@ function vView(v) {
   const g = v.geo || {}; const fl = v.fl || {}; const cols = flCols(fl);
   const risks = Object.values(v.risk || {}).filter(r => r && r.type && r.type !== "No risk").map(r => (r.type === "Other" ? (r.name || "Other") : r.type) + (r.note ? " (" + r.note + ")" : ""));
   let h = '<div class="row" style="margin-bottom:8px"><a class="btn gh" href="#list" style="text-decoration:none">← Visits</a><span class="sp"></span>' + (v.server || v.synced ? '<span class="tag">✓ Server</span>' : '<span class="tag p">Phone only — pending</span>') + '</div><div style="overflow-x:auto"><div class="rep" id="rep">';
-  h += '<div class="blk"><div class="lh"><div class="lg">NA</div><div><h1>NANDANI ASSOCIATES</h1><div class="tg">Property Valuer, Planner &amp; Designer</div></div></div><div class="ti">SITE VISIT FORMAT</div>' +
+  h += '<div class="blk"><img src="header.jpg" alt="Nandani Associates" style="width:100%;display:block;border-bottom:3px solid var(--navy)"><div class="ti">SITE VISIT FORMAT</div>' +
     '<table><tr><td class="k">Visit ID</td><td>' + V(v.id) + '</td><td class="k">Date of visit</td><td>' + V(fmtD(v.visitDate)) + '</td></tr><tr><td class="k">Geo-tag</td><td colspan="3">' + V(g.lat ? g.lat + ", " + g.lng + (g.manual ? "  (manual)" : "  (±" + g.acc + " m, " + new Date(g.t).toLocaleString("en-IN") + ")") : "") + (v.geoAuto ? '<br><span style="font-size:10px">Auto GPS: ' + esc(v.geoAuto.lat + ", " + v.geoAuto.lng + " (±" + v.geoAuto.acc + " m)") + '</span>' : '') + '<br><span style="font-size:10px">' + esc(gmap(g)) + '</span></td></tr></table></div>';
   SECS.forEach(s => {
     if (s.risk) { h += sec(s.t, '<table><tr><td>' + (risks.length ? '<span class="risk">⚠ ' + esc(risks.join(", ")) + '</span>' : V("None marked")) + '</td></tr></table>'); return; }
@@ -377,7 +377,7 @@ function vView(v) {
     h += sec(s.t, b);
   });
   h += sketchBlk(v);
-  h += '<div class="blk"><div class="ft"><div>Visit done by: ' + V(v.visitBy) + '</div><div>Bank: ' + V(v.bank) + '</div><div>Visit type: ' + V(v.visitType) + '</div>' + (v.editedAt ? '<div>Edited: ' + V((v.editedBy || "") + " · " + fmtD(new Date(v.editedAt).toISOString().slice(0, 10))) + '</div>' : '') + '</div></div></div></div>';
+  h += '<div class="blk"><div class="ft"><div>Visit done by: ' + V(v.visitBy) + '</div><div>Bank: ' + V(v.bank) + '</div><div>Visit type: ' + V(v.visitType) + '</div>' + (v.editedAt ? '<div>Edited: ' + V((v.editedBy || "") + " · " + fmtD(new Date(v.editedAt).toISOString().slice(0, 10))) + '</div>' : '') + '</div></div><div class="cr" style="text-align:center;font-size:10px;color:#7a8396;margin-top:10px">App developed by Sandeep Patidar</div></div></div>';
   setTimeout(() => { const p = $("#pdf"), s = $("#share"); if (p) p.onclick = () => makePdf(v, false); const ed = $("#edit"); if (ed) ed.onclick = () => startEdit(v); const dl = $("#del"); if (dl) dl.onclick = () => delVisit(v); if (s) s.onclick = () => makePdf(v, true); });
   return h;
 }
@@ -442,7 +442,7 @@ async function makePdf(v, share) {
     const hold = document.createElement("div"); hold.style.cssText = "position:fixed;left:-9999px;top:0;width:794px"; hold.appendChild($("#rep").cloneNode(true)); document.body.appendChild(hold);
     const el = hold.firstChild; el.style.width = "794px"; el.style.maxWidth = "none"; el.style.border = "0";
     const sk = el.querySelector(".sk"); let skCv = null;
-    if (sk) { sk.remove(); const sh = document.createElement("div"); sh.style.cssText = "position:fixed;left:-9999px;top:0;width:794px;background:#fff"; const wr = document.createElement("div"); wr.className = "rep"; wr.style.cssText = "width:794px;max-width:none;border:0;padding:20px 28px;box-sizing:border-box"; const lh0 = $("#rep").querySelector(".blk"); if (lh0) { const c = lh0.cloneNode(true); wr.appendChild(c); } wr.appendChild(sk); sh.appendChild(wr); document.body.appendChild(sh); skCv = await html2canvas(wr, { scale: 2, backgroundColor: "#fff", width: 794, windowWidth: 794 }); sh.remove(); }
+    if (sk) { sk.remove(); const sh = document.createElement("div"); sh.style.cssText = "position:fixed;left:-9999px;top:0;width:794px;background:#fff"; const wr = document.createElement("div"); wr.className = "rep"; wr.style.cssText = "width:794px;max-width:none;border:0;padding:20px 28px;box-sizing:border-box"; const lh0 = $("#rep").querySelector(".blk"); if (lh0) { const c = lh0.cloneNode(true); wr.appendChild(c); } wr.appendChild(sk); { const cr = document.createElement("div"); cr.style.cssText = "text-align:center;font-size:10px;color:#7a8396;margin-top:10px"; cr.textContent = "App developed by Sandeep Patidar"; wr.appendChild(cr); } sh.appendChild(wr); document.body.appendChild(sh); skCv = await html2canvas(wr, { scale: 2, backgroundColor: "#fff", width: 794, windowWidth: 794 }); sh.remove(); }
     const top0 = el.getBoundingClientRect().top, H = el.scrollHeight, pageH = Math.floor(794 * 297 / 210) - 30;
     const ends = [...el.querySelectorAll(".blk, tr")].map(b => b.getBoundingClientRect().bottom - top0);
     const br = [0]; let st = 0; while (H - st > pageH) { const c = ends.filter(e => e > st + 60 && e <= st + pageH); const b = c.length ? Math.max(...c) : st + pageH; br.push(b); st = b; } br.push(H);
