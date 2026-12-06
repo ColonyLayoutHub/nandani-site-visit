@@ -125,13 +125,13 @@ const S = { view: "new", geo: null, geoErr: "", list: LS.get("visits", []), curr
 
 /* ======= routing ======= */
 window.addEventListener("hashchange", route);
-function route() { const h = location.hash.slice(1); S.view = h.startsWith("v-") ? "view" : (["new", "map", "list", "set", "fuel", "staff"].includes(h) ? h : "new"); if (S.edit && S.view !== "new") endEdit(); render(); window.scrollTo(0, 0); }
+function route() { const h = location.hash.slice(1); S.view = h.startsWith("v-") ? "view" : (["new", "map", "list", "set", "fuel", "staff", "dash"].includes(h) ? h : (ADMIN ? "dash" : "new")); if (S.edit && S.view !== "new") endEdit(); render(); window.scrollTo(0, 0); }
 function render() {
   if (!ADMIN && !sess()) { $("#nav").innerHTML = ""; $$(".bar").forEach(b => b.remove()); $("#app").innerHTML = vLogin(); return; }
-  if (S.view === "staff" && !ADMIN) S.view = "new";
+  if ((S.view === "staff" || S.view === "dash") && !ADMIN) S.view = "new";
   const pend = S.list.filter(v => !v.server && !v.synced && mine(v)).length;
   if (S.view !== "map") stopLive();
-  $("#nav").innerHTML = [["new", "➕ New visit"], ["map", "🗺 Map"], ["fuel", "⛽ Fuel"], ...(ADMIN ? [["staff", "👥 Staff"]] : []), ["list", (ADMIN ? "📋 All visits" : "📋 My visits") + (pend ? " (" + pend + " pending)" : "")], ["set", "⚙"]].map(t => '<a href="#' + t[0] + '" class="' + (S.view === t[0] ? "on" : "") + '">' + t[1] + '</a>').join("");
+  $("#nav").innerHTML = [...(ADMIN ? [["dash", "📊 Dashboard"]] : []), ["new", "➕ New visit"], ["map", "🗺 Map"], ["fuel", "⛽ Fuel"], ...(ADMIN ? [["staff", "👥 Staff"]] : []), ["list", (ADMIN ? "📋 All visits" : "📋 My visits") + (pend ? " (" + pend + " pending)" : "")], ["set", "⚙"]].map(t => '<a href="#' + t[0] + '" class="' + (S.view === t[0] ? "on" : "") + '">' + t[1] + '</a>').join("");
   $("#net").textContent = navigator.onLine ? "" : "Offline";
   const app = $("#app");
   if (S.view === "new") { app.innerHTML = vNew(); bindNew(); if (!S.geo && !S.edit) getGeo(); }
@@ -139,6 +139,7 @@ function render() {
   if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Live location</button>' + (ADMIN ? '<button class="btn gh" id="kml">⬇ KML</button>' : '') + '</div><div class="row" style="margin-bottom:8px;gap:6px"><input id="gs" placeholder="Geo tag (22.7196, 75.8577) ya naam / mobile" style="flex:1;min-width:0"><button class="btn" id="gsb">🔍 Search</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke case dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
   if (S.view === "list") { app.innerHTML = vList(); }
   if (S.view === "set") { app.innerHTML = vSet(); }
+  if (S.view === "dash") { app.innerHTML = vDash(); }
   if (S.view === "fuel") { app.innerHTML = vFuel(); }
   if (S.view === "staff") { app.innerHTML = vStaff(); }
   $$(".bar").forEach(b => b.remove());
@@ -617,6 +618,51 @@ async function fuelXlsx(list) {
   const buf = await wb.xlsx.writeBuffer(), a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   a.download = (list.length === 1 ? "Fuel " + list[0].user.name : "Fuel Expense All Employees") + " " + mo + ".xlsx"; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000); toast("Excel ready ✓");
+}
+
+/* ======= admin dashboard ======= */
+function barRows(arr, color, fmt) {
+  const mx = Math.max(1, ...arr.map(a => a[1]));
+  return arr.map(a => '<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>' + esc(a[0]) + '</span><b>' + (fmt ? fmt(a[1]) : a[1]) + '</b></div><div style="background:#e8edf6;border-radius:4px;height:7px"><div style="background:' + (color || "#1b2a4a") + ';height:7px;border-radius:4px;width:' + Math.round(a[1] / mx * 100) + '%"></div></div></div>').join("") || '<div class="mute">Data nahi hai</div>';
+}
+const tally = (L, f) => { const m = {}; L.forEach(v => { const k = String(f(v) || "—").trim() || "—"; m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+function vDash() {
+  setTimeout(() => { const m = $("#dm"); if (m) m.onchange = () => { S.dashMo = m.value; drawDash(); }; drawDash(); fetchAll().then(() => { if (S.view === "dash") drawDash(true); }); });
+  return '<div class="card"><div class="row" style="gap:8px;align-items:center"><b style="flex:1">📊 Dashboard</b><input type="month" id="dm" value="' + (S.dashMo || today().slice(0, 7)) + '"></div></div><div id="dvisit"></div><div id="dfuel"><div class="card mute">Fuel data aa raha hai…</div></div>';
+}
+function drawDash(noFuel) {
+  const mo = $("#dm") ? $("#dm").value : today().slice(0, 7); S.dashMo = mo;
+  const all = S.list, L = all.filter(v => String(v.visitDate || "").slice(0, 7) === mo), td = today();
+  const d7 = new Date(Date.now() - 6 * 864e5).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const kpi = (n, t) => '<div style="flex:1;min-width:92px;background:#f3f6fc;border-radius:10px;padding:10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#1b2a4a">' + n + '</div><div class="mute" style="font-size:12px">' + t + '</div></div>';
+  const days = {}; L.forEach(v => { const d = v.visitDate; if (d) days[d] = (days[d] || 0) + 1; });
+  const dk = Object.keys(days).sort(), dmx = Math.max(1, ...dk.map(k => days[k]));
+  const trend = dk.length ? '<div style="display:flex;align-items:flex-end;gap:3px;height:90px;overflow-x:auto;padding-top:6px">' + dk.map(k => '<div title="' + esc(fmtD(k)) + ': ' + days[k] + '" style="flex:0 0 14px;text-align:center;font-size:9px"><div style="height:' + Math.max(4, Math.round(days[k] / dmx * 66)) + 'px;background:#2e7d32;border-radius:3px 3px 0 0"></div>' + k.slice(8) + '</div>').join("") + '</div>' : '<div class="mute">Is mahine koi visit nahi</div>';
+  const by = tally(L, v => v.visitBy);
+  $("#dvisit").innerHTML = '<div class="card"><h2>Visit data — ' + esc(monLabel(mo)) + '</h2><div style="display:flex;gap:8px;flex-wrap:wrap">' + kpi(L.length, "Is mahine") + kpi(all.filter(v => v.visitDate === td).length, "Aaj") + kpi(all.filter(v => (v.visitDate || "") >= d7).length, "Last 7 din") + kpi(by.filter(x => x[0] !== "—").length, "Active employees") + kpi(all.length, "Total (sabhi)") + '</div></div>' +
+    '<div class="card"><h2>Din-wise visits</h2>' + trend + '</div>' +
+    '<div class="card"><h2>Employee-wise</h2>' + barRows(by, "#1b2a4a") + '</div>' +
+    '<div class="card"><h2>Bank / Client-wise</h2>' + barRows(tally(L, v => v.bank), "#e65100") + '</div>' +
+    '<div class="card"><h2>Visit type</h2>' + barRows(tally(L, v => v.visitType), "#6a1b9a") + '</div>' +
+    '<div class="card"><h2>District-wise</h2>' + barRows(tally(L, v => v.dist), "#00838f") + '</div>';
+  if (!noFuel || !S.fuelDash || S.fuelDash.mo !== mo) dashFuel(mo);
+}
+async function dashFuel(mo) {
+  const o = $("#dfuel"); if (!o) return; const tok = S.dfTok = (S.dfTok || 0) + 1;
+  o.innerHTML = '<div class="card mute" id="dfp">⛽ Fuel km nikal rahe hain…</div>';
+  let users; try { users = (await loadUsers()).filter(u => u.active); } catch (e) { o.innerHTML = '<div class="card"><h2>⛽ Fuel</h2><div class="mute">' + esc(e.message || "Error") + ' — Settings me Admin key bharein.</div></div>'; return; }
+  if (!users.length) { o.innerHTML = '<div class="card"><h2>⛽ Fuel</h2><div class="mute">Pehle 👥 Staff me employees banayein.</div></div>'; return; }
+  const R = [];
+  for (let i = 0; i < users.length; i++) { if (tok !== S.dfTok || S.view !== "dash") return; const p = $("#dfp"); if (p) p.textContent = "⛽ Km nikal rahe hain… " + (i + 1) + "/" + users.length; R.push(await calcUser(users[i], mo)); }
+  if (tok !== S.dfTok || S.view !== "dash") return;
+  S.fuelDash = { mo, R }; S.fuelR = R; S.fuelMo = mo;
+  const tkm = R.reduce((a, r) => a + r.totalKm, 0), tfu = R.reduce((a, r) => a + r.totalKm * (+r.user.rate || 3), 0), act = R.filter(r => r.totalKm > 0).length;
+  const kpi = (n, t) => '<div style="flex:1;min-width:92px;background:#fff6e5;border-radius:10px;padding:10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#e65100">' + n + '</div><div class="mute" style="font-size:12px">' + t + '</div></div>';
+  const rs = R.slice().sort((a, b) => b.totalKm - a.totalKm);
+  o.innerHTML = '<div class="card"><h2>⛽ Fuel — ' + esc(monLabel(mo)) + '</h2><div style="display:flex;gap:8px;flex-wrap:wrap">' + kpi(tkm + " km", "Total km") + kpi("₹" + Math.round(tfu).toLocaleString("en-IN"), "Total fuel") + kpi(act + "/" + R.length, "Employees chale") + kpi(R.reduce((a, r) => a + r.days.length, 0), "Employee-din") + '</div>' +
+    '<div style="margin-top:8px">' + barRows(rs.map(r => [r.user.name + (r.err ? " ⚠" : ""), r.totalKm]), "#e65100", x => x + " km") + '</div>' +
+    '<div class="mute" style="margin-top:6px">' + rs.map(r => esc(r.user.name) + ": ₹" + Math.round(r.totalKm * (+r.user.rate || 3))).join(" · ") + '</div>' +
+    '<a class="btn g2 big" href="#fuel" style="display:block;text-align:center;margin-top:10px;text-decoration:none">Din-wise detail + Excel → ⛽ Fuel</a></div>';
 }
 
 /* ======= settings ======= */
