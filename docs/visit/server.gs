@@ -10,7 +10,7 @@
  * A Google Sheet named "Nandani Visit Log" is created in your Drive on the first visit.
  */
 var TEAM_KEY = 'nandani-2026';
-var ADMIN_KEY = 'nandani-admin-2026';   // admin app → Settings → Admin key (koi bhi visit edit kar sake)
+var ADMIN_KEY = 'nandani-admin-2026';   // admin app → Settings → Admin key (lets admin edit any visit)
 
 var HEAD = ['Visit ID', 'Saved at', 'Visit date', 'Applicant', 'Mobile', 'Latitude', 'Longitude', 'Accuracy (m)',
   'Village', 'Tehsil', 'District', 'Bank', 'Visit type', 'Geo source', 'Visit by', 'Google Map', 'Full data (JSON)'];
@@ -30,7 +30,7 @@ function sheet_() {
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
-  if (p.key !== TEAM_KEY) return out_({ ok: false, error: 'Team key galat hai' });
+  if (p.key !== TEAM_KEY) return out_({ ok: false, error: 'Wrong team key' });
   if (p.action === 'time') return out_({ ok: true, now: Date.now(), date: istDate_(0) });
   if (p.action === 'list') return out_({ ok: true, rows: list_() });
   return out_({ ok: true, msg: 'Nandani visit server OK', sheet: sheet_().getParent().getUrl() });
@@ -39,12 +39,12 @@ function doGet(e) {
 function doPost(e) {
   try {
     var b = JSON.parse(e.postData.contents);
-    if (b.key !== TEAM_KEY) return out_({ ok: false, error: 'Team key galat hai' });
+    if (b.key !== TEAM_KEY) return out_({ ok: false, error: 'Wrong team key' });
     if (b.action === 'login') return out_(login_(b.uid, b.pw));
     if (b.action === 'users') return out_(users_(b.akey));
     if (b.action === 'userSave') return out_(userSave_(b.user || {}, b.akey));
     if (b.action === 'userDel') return out_(userDel_(b.uid, b.akey));
-    if ((b.action === 'save' || b.action === 'update') && !auth_(b)) return out_({ ok: false, authfail: true, error: 'Dobara login karein' });
+    if ((b.action === 'save' || b.action === 'update') && !auth_(b)) return out_({ ok: false, authfail: true, error: 'Please log in again' });
     if (b.action === 'save') { var sv = b.visit || {}; if (b.akey !== ADMIN_KEY) sv.visitDate = clampDate_(sv.visitDate); return out_(save_(sv)); }
     if (b.action === 'update') return out_(update_(b.visit || {}, b.by, b.akey));
     if (b.action === 'delete') return out_(delete_(b.id, b.akey));
@@ -57,7 +57,7 @@ function istDate_(daysAgo) { return Utilities.formatDate(new Date(Date.now() - (
 function clampDate_(d) { d = String(d || ''); var t = istDate_(0), m = istDate_(2); return (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= t && d >= m) ? d : t; }
 
 function save_(v) {
-  if (!v.id || !v.applicant || !v.mobile) return { ok: false, error: 'Applicant, mobile required' };
+  if (!v.id || !v.applicant || !v.mobile) return { ok: false, error: 'Applicant and mobile are required' };
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sh = sheet_();
@@ -74,7 +74,7 @@ function save_(v) {
 }
 
 function delete_(id, akey) {
-  if (!akey || akey !== ADMIN_KEY) return { ok: false, error: 'Delete sirf admin kar sakta hai (Settings me Admin key bharein)' };
+  if (!akey || akey !== ADMIN_KEY) return { ok: false, error: 'Only admin can delete (enter the Admin key in Settings)' };
   if (!id) return { ok: false, error: 'id missing' };
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -87,7 +87,7 @@ function delete_(id, akey) {
 }
 
 function update_(v, by, akey) {
-  if (!v.id || !v.applicant || !v.mobile) return { ok: false, error: 'Applicant, mobile required' };
+  if (!v.id || !v.applicant || !v.mobile) return { ok: false, error: 'Applicant and mobile are required' };
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sh = sheet_();
@@ -98,7 +98,7 @@ function update_(v, by, akey) {
     var nm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
     var isAdmin = akey && akey === ADMIN_KEY;
     if (!isAdmin) v.visitDate = old.visitDate || v.visitDate;   // employee date lock
-    if (!isAdmin && (!nm(by) || nm(by) !== nm(old.visitBy))) return { ok: false, denied: true, error: 'Ye visit sirf submit karne wala ya admin edit kar sakta hai' };
+    if (!isAdmin && (!nm(by) || nm(by) !== nm(old.visitBy))) return { ok: false, denied: true, error: 'Only the person who submitted this visit, or admin, can edit it' };
     var g = v.geo || {}; delete v._upd;
     sh.getRange(row, 3, 1, 15).setValues([[v.visitDate || '', v.applicant, "'" + v.mobile, g.lat || '', g.lng || '', g.acc || '',
       v.village || '', v.teh || '', v.dist || '', v.bank || '', v.visitType || '', g.manual ? 'Manual' : 'Auto GPS', v.visitBy || '',
@@ -165,18 +165,18 @@ function auth_(b) {
 }
 function login_(uid, pw) {
   var u = userFind_(uid);
-  if (!u || u.v[8] === 'N' || hash_(u.v[2], String(pw || '')) !== u.v[3]) return { ok: false, error: 'ID ya password galat hai' };
+  if (!u || u.v[8] === 'N' || hash_(u.v[2], String(pw || '')) !== u.v[3]) return { ok: false, error: 'Wrong ID or password' };
   return { ok: true, user: userObj_(u.v), token: tok_(u.v[0], u.v[3]) };
 }
 function users_(akey) {
-  if (akey !== ADMIN_KEY) return { ok: false, error: 'Admin key galat hai (Settings me Admin key bharein)' };
+  if (akey !== ADMIN_KEY) return { ok: false, error: 'Wrong Admin key (enter the Admin key in Settings)' };
   var sh = usersSheet_(), n = sh.getLastRow(), out = [];
   if (n > 1) { var vals = sh.getRange(2, 1, n - 1, UHEAD.length).getValues(); for (var i = 0; i < vals.length; i++) out.push(userObj_(vals[i])); }
   return { ok: true, users: out };
 }
 function userSave_(u, akey) {
-  if (akey !== ADMIN_KEY) return { ok: false, error: 'Admin key galat hai' };
-  var uid = String(u.uid || '').trim(); if (!uid || !u.name) return { ok: false, error: 'ID aur naam zaroori hai' };
+  if (akey !== ADMIN_KEY) return { ok: false, error: 'Wrong Admin key' };
+  var uid = String(u.uid || '').trim(); if (!uid || !u.name) return { ok: false, error: 'ID and name are required' };
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var f = userFind_(uid), sh = usersSheet_(), row;
@@ -187,7 +187,7 @@ function userSave_(u, akey) {
       row = [f.v[0], u.name, salt, hash, u.baseName || '', lat, lng, +u.rate || 3, u.active === false ? 'N' : 'Y', f.v[9]];
       sh.getRange(f.row, 1, 1, UHEAD.length).setValues([row]);
     } else {
-      if (!u.pw) return { ok: false, error: 'Naye employee ka password zaroori hai' };
+      if (!u.pw) return { ok: false, error: 'A password is required for a new employee' };
       var s2 = Utilities.getUuid();
       sh.appendRow([uid, u.name, s2, hash_(s2, String(u.pw)), u.baseName || '', lat, lng, +u.rate || 3, u.active === false ? 'N' : 'Y', new Date()]);
     }
@@ -195,7 +195,7 @@ function userSave_(u, akey) {
   } finally { lock.releaseLock(); }
 }
 function userDel_(uid, akey) {
-  if (akey !== ADMIN_KEY) return { ok: false, error: 'Admin key galat hai' };
+  if (akey !== ADMIN_KEY) return { ok: false, error: 'Wrong Admin key' };
   var f = userFind_(uid); if (!f) return { ok: true };
   usersSheet_().deleteRow(f.row); return { ok: true };
 }

@@ -139,7 +139,7 @@ function render() {
   const app = $("#app");
   if (S.view === "new") { app.innerHTML = vNew(); bindNew(); if (!S.geo && !S.edit) getGeo(); }
   if (S.view === "view") { const id = location.hash.slice(3); S.current = S.list.find(v => v.id === id); app.innerHTML = vView(S.current); }
-  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Live location</button>' + (ADMIN ? '<button class="btn gh" id="kml">⬇ KML</button>' : '') + '</div><div class="row" style="margin-bottom:8px;gap:6px"><input id="gs" placeholder="Geo tag (22.7196, 75.8577) ya naam / mobile" style="flex:1;min-width:0"><button class="btn" id="gsb">🔍 Search</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke case dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
+  if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Live location</button>' + (ADMIN ? '<button class="btn gh" id="kml">⬇ KML</button>' : '') + '</div><div class="row" style="margin-bottom:8px;gap:6px"><input id="gs" placeholder="Geo tag (22.7196, 75.8577) or name / mobile" style="flex:1;min-width:0"><button class="btn" id="gsb">🔍 Search</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Tap a marker to view the case. Every pin also opens in Google Maps.</div>'; drawMap(); }
   if (S.view === "list") { app.innerHTML = vList(); }
   if (S.view === "set") { app.innerHTML = vSet(); }
   if (S.view === "dash") { app.innerHTML = vDash(); }
@@ -152,14 +152,14 @@ function render() {
 
 /* ======= geo ======= */
 async function getGeo(fromClick) {
-  S.geoErr = ""; paintGeo("Location le rahe hain…");
-  if (!navigator.geolocation) { S.geoErr = "Is phone mein GPS nahi"; paintGeo(); return; }
-  try { const st = await navigator.permissions.query({ name: "geolocation" }); if (st.state === "denied") { S.geoErr = "Location permission band hai"; paintGeo(); if (fromClick) helpBox("denied"); return; } } catch (e) { }
+  S.geoErr = ""; paintGeo("Getting location…");
+  if (!navigator.geolocation) { S.geoErr = "This phone has no GPS"; paintGeo(); return; }
+  try { const st = await navigator.permissions.query({ name: "geolocation" }); if (st.state === "denied") { S.geoErr = "Location permission is blocked"; paintGeo(); if (fromClick) helpBox("denied"); return; } } catch (e) { }
   navigator.geolocation.getCurrentPosition(p => {   // permission "ask" hai to Chrome yahin Allow ka popup dikhata hai
     S.geo = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy), t: Date.now() };
     paintGeo(); reverse(S.geo); closeHelp();
   }, e => {
-    S.geoErr = e.code === 1 ? "Location permission band hai" : "Location nahi mili — phone ki Location (GPS) on karein";
+    S.geoErr = e.code === 1 ? "Location permission is blocked" : "Could not get location — turn on the phone's Location (GPS)";
     paintGeo(); if (fromClick || e.code !== 1) helpBox(e.code === 1 ? "denied" : "off");
   }, { enableHighAccuracy: true, timeout: 25000, maximumAge: 15000 });
 }
@@ -167,17 +167,17 @@ function closeHelp() { const m = $("#help"); if (m) m.remove(); }
 function helpBox(kind) {
   closeHelp();
   const body = kind === "denied"
-    ? '<b>Chrome mein location block hai.</b><ol style="padding-left:18px;margin:8px 0"><li>Upar address bar mein website naam ke left wale <b>🔒 / ⓘ / ⚙ icon</b> par tap karein</li><li><b>Permissions → Location → Allow</b> chunein</li><li>Neeche <b>Reload</b> dabayein</li></ol><div class="mute">Agar wahan option na mile: Chrome ⋮ → Settings → Site settings → Location → is site ko Allow karein.</div>'
-    : '<b>Phone ki Location (GPS) band hai ya signal nahi mil raha.</b><ol style="padding-left:18px;margin:8px 0"><li>Phone ki notification bar neeche kheenchein aur <b>Location</b> on karein</li><li>Chrome ko bhi location allowed ho (Phone Settings → Apps → Chrome → Permissions → Location → Allow)</li><li>Khule mein aakar <b>Try again</b> dabayein</li></ol>';
-  document.body.insertAdjacentHTML("beforeend", '<div id="help" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2500;display:flex;align-items:flex-end;justify-content:center"><div class="card" style="max-width:520px;width:100%;margin:0;border-radius:14px 14px 0 0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))"><h2>📍 Location on karein</h2>' + body + '<div class="row" style="margin-top:12px"><button class="btn gh" id="hClose">Baad mein</button><span class="sp"></span>' + (kind === "denied" ? '<button class="btn o" id="hReload">↻ Reload</button>' : '<button class="btn o" id="hRetry">📍 Try again</button>') + '</div></div></div>');
+    ? '<b>Location is blocked in Chrome.</b><ol style="padding-left:18px;margin:8px 0"><li>Tap the <b>🔒 / ⓘ / ⚙ icon</b> to the left of the website name in the address bar</li><li>Choose <b>Permissions → Location → Allow</b></li><li>Tap <b>Reload</b> at the bottom</li></ol><div class="mute">If you do not see the option: Chrome ⋮ → Settings → Site settings → Location → Allow this site.</div>'
+    : '<b>The phone Location (GPS) is off or there is no signal.</b><ol style="padding-left:18px;margin:8px 0"><li>Pull down the notification bar and turn on <b>Location</b></li><li>Chrome must also have location allowed (Phone Settings → Apps → Chrome → Permissions → Location → Allow)</li><li>Go outdoors and tap <b>Try again</b></li></ol>';
+  document.body.insertAdjacentHTML("beforeend", '<div id="help" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2500;display:flex;align-items:flex-end;justify-content:center"><div class="card" style="max-width:520px;width:100%;margin:0;border-radius:14px 14px 0 0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))"><h2>📍 Turn on location</h2>' + body + '<div class="row" style="margin-top:12px"><button class="btn gh" id="hClose">Later</button><span class="sp"></span>' + (kind === "denied" ? '<button class="btn o" id="hReload">↻ Reload</button>' : '<button class="btn o" id="hRetry">📍 Try again</button>') + '</div></div></div>');
   $("#hClose").onclick = closeHelp;
   if ($("#hReload")) $("#hReload").onclick = () => location.reload();
   if ($("#hRetry")) $("#hRetry").onclick = () => { closeHelp(); getGeo(true); };
 }
 function paintGeo(msg) {
   const el = $("#geo"); if (!el) return; const g = S.geo;
-  if (g && g.saved) { el.innerHTML = '<div class="d"><b class="ok">📍 ' + g.lat + ', ' + g.lng + '</b><br>Pehle save ki hui location — edit me apne aap nahi badlegi · <a target="_blank" href="' + gmap(g) + '">Google Map</a></div><button class="btn gh" id="geoBtn">📍 Nayi location lo</button>'; $("#geoBtn").onclick = () => { if (confirm("Abhi wali GPS location se badalni hai?")) getGeo(true); }; return; }
-  el.innerHTML = '<div class="d">' + (g ? '<b class="ok">📍 ' + g.lat + ', ' + g.lng + '</b><br>Accuracy ±' + g.acc + ' m · ' + new Date(g.t).toLocaleTimeString("en-IN") + ' · <a target="_blank" href="' + gmap(g) + '">Google Map</a>' + (g.acc > 50 ? '<br><span class="bad">Accuracy kam hai — 10 sec ruk kar dobara lein</span>' : '') : (msg ? esc(msg) : '<span class="bad">' + esc(S.geoErr || "Location nahi li") + '</span>')) + '</div><button class="btn o" id="geoBtn">' + (g ? "↻ Again" : "📍 Get location") + '</button>';
+  if (g && g.saved) { el.innerHTML = '<div class="d"><b class="ok">📍 ' + g.lat + ', ' + g.lng + '</b><br>Previously saved location — it will not change automatically while editing · <a target="_blank" href="' + gmap(g) + '">Google Map</a></div><button class="btn gh" id="geoBtn">📍 Get new location</button>'; $("#geoBtn").onclick = () => { if (confirm("Replace it with the current GPS location?")) getGeo(true); }; return; }
+  el.innerHTML = '<div class="d">' + (g ? '<b class="ok">📍 ' + g.lat + ', ' + g.lng + '</b><br>Accuracy ±' + g.acc + ' m · ' + new Date(g.t).toLocaleTimeString("en-IN") + ' · <a target="_blank" href="' + gmap(g) + '">Google Map</a>' + (g.acc > 50 ? '<br><span class="bad">Low accuracy — wait 10 sec and try again</span>' : '') : (msg ? esc(msg) : '<span class="bad">' + esc(S.geoErr || "Location not captured") + '</span>')) + '</div><button class="btn o" id="geoBtn">' + (g ? "↻ Again" : "📍 Get location") + '</button>';
   $("#geoBtn").onclick = () => getGeo(true);
 }
 async function reverse(g) {   // fill village / tehsil / district from location (OpenStreetMap), only empty fields
@@ -194,7 +194,7 @@ async function reverse(g) {   // fill village / tehsil / district from location 
 
 /* ======= new visit form ======= */
 const EX = { applicant: "Ramesh Patidar", so: "S/o Mohanlal Patidar", mobile: "9876543210", personMet: "Ramesh Patidar", personMobile: "9876543210",
-  hn: "12", wn: "5", gali: "Ram Mandir wali gali", village: "Rinda", teh: "Mandsaur", dist: "Mandsaur", landmark: "Near Gram Panchayat",
+  hn: "12", wn: "5", gali: "Lane near Ram Mandir", village: "Rinda", teh: "Mandsaur", dist: "Mandsaur", landmark: "Near Gram Panchayat",
   tenure: "Since 2015", age: "8", onFloor: "GF", proposedWork: "FF construction", workStage: "Slab casted", exteriors: "Plaster + paint",
   bE: "Road", bW: "House of Mohanlal", bN: "Open plot", bS: "House of Suresh", plotL: "30", plotW: "50", plotArea: "1500",
   roadWidth: "20", meterNo: "MPWZ1234567", custNo: "N1234567890", remarks: "G+1 RCC makan, 20 ft CC road, boundaries match", landRate: "1200", unitValue: "1500000",
@@ -203,14 +203,14 @@ const ph = k => EX[k] ? ' placeholder="e.g. ' + esc(EX[k]) + '"' : '';
 function inp(k, l, t, req, dep) {
   const v = S.draft[k] != null ? S.draft[k] : "";
   let x;
-  if (k === "bank") x = '<input data-k="bank" list="bankList" placeholder="e.g. InCred / Cred (list ya type)" value="' + esc(v) + '"><datalist id="bankList">' + BANKS.filter(b => b !== "Other").map(b => '<option value="' + esc(b) + '">').join("") + '</datalist>';
+  if (k === "bank") x = '<input data-k="bank" list="bankList" placeholder="e.g. InCred / Cred (list or type)" value="' + esc(v) + '"><datalist id="bankList">' + BANKS.filter(b => b !== "Other").map(b => '<option value="' + esc(b) + '">').join("") + '</datalist>';
   else if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value="">— Select —</option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
   else if (t === "area") x = '<textarea data-k="' + k + '"' + ph(k) + '>' + esc(v) + '</textarea>';
   else x = '<input data-k="' + k + '" type="' + (t === "num" ? "number" : t === "tel" ? "tel" : "text") + '"' + (t === "num" ? ' inputmode="decimal" step="any"' : '') + (t === "tel" ? ' inputmode="numeric" maxlength="10"' : '') + ph(k) + ' value="' + esc(v) + '">';
   return '<div class="f' + (t === "area" ? " w" : "") + '"' + (dep ? ' data-dep="' + dep + '"' : '') + '><label>' + esc(l) + (req ? " <i>*</i>" : "") + '</label>' + x + '</div>';
 }
 function vNew() {
-  let h = (S.edit ? '<div class="card" style="border:2px solid #e8772e"><b>✏ Edit ho raha hai:</b> ' + esc(S.draft.applicant || "") + ' <span class="mute">(' + esc(S.edit.id) + ')</span><div class="mute">Badlav karke neeche "Update visit" dabayein. Cancel se kuch nahi badlega.</div></div>' : '') + '<div class="card"><h2>Geo-tag</h2><div class="geo" id="geo"></div><div class="f" style="margin-top:10px"><label>Manual geo-tag (lat, long ya Google Maps link) — bhara ho to yahi save hoga</label><input data-k="geoManual" id="mgeo" placeholder="e.g. 24.0734, 75.0693" value="' + esc(S.draft.geoManual || "") + '"><div id="mgeoMsg" class="mute"></div></div></div>';
+  let h = (S.edit ? '<div class="card" style="border:2px solid #e8772e"><b>✏ Editing:</b> ' + esc(S.draft.applicant || "") + ' <span class="mute">(' + esc(S.edit.id) + ')</span><div class="mute">Make your changes and tap "Update visit" below. Cancel changes nothing.</div></div>' : '') + '<div class="card"><h2>Geo-tag</h2><div class="geo" id="geo"></div><div class="f" style="margin-top:10px"><label>Manual geo-tag (lat, long or Google Maps link) — if filled, this will be saved</label><input data-k="geoManual" id="mgeo" placeholder="e.g. 24.0734, 75.0693" value="' + esc(S.draft.geoManual || "") + '"><div id="mgeoMsg" class="mute"></div></div></div>';
   SECS.forEach(s => {
     h += '<div class="card"><h2>' + esc(s.t) + '</h2>';
     if (s.f) h += '<div class="g">' + s.f.map(f => inp(f[0], f[1], f[2], f[3], f[4])).join("") + '</div>';
@@ -219,7 +219,7 @@ function vNew() {
     h += '</div>';
   });
   const lockF = !ADMIN, byV = lockF ? ((sess() || {}).name || cfg().by) : (S.draft.visitBy || cfg().by), dtV = lockF && !S.edit ? today() : (S.draft.visitDate || today()), ro = lockF ? ' readonly style="background:#eef1f6"' : "";
-  h += '<div class="card"><div class="g">' + '<div class="f"><label>Visit done by <i>*</i>' + (lockF ? " 🔒" : "") + '</label><input data-k="visitBy"' + ph("visitBy") + ro + ' value="' + esc(byV) + '"></div><div class="f"><label>Date' + (lockF ? " 🔒" : "") + '</label><input data-k="visitDate" type="date"' + ro + (lockF ? ' onfocus="this.blur()" onclick="return false"' : "") + ' value="' + esc(dtV) + '"></div></div>' + (lockF ? '<div class="mute" style="margin-top:6px">Naam aur date sirf admin badal sakta hai.</div>' : "") + '</div>';
+  h += '<div class="card"><div class="g">' + '<div class="f"><label>Visit done by <i>*</i>' + (lockF ? " 🔒" : "") + '</label><input data-k="visitBy"' + ph("visitBy") + ro + ' value="' + esc(byV) + '"></div><div class="f"><label>Date' + (lockF ? " 🔒" : "") + '</label><input data-k="visitDate" type="date"' + ro + (lockF ? ' onfocus="this.blur()" onclick="return false"' : "") + ' value="' + esc(dtV) + '"></div></div>' + (lockF ? '<div class="mute" style="margin-top:6px">Only admin can change the name and date.</div>' : "") + '</div>';
   return h;
 }
 function riskRow(k, r) {
@@ -250,51 +250,51 @@ function saveDraft() { if (S.view !== "new") return; S.draft = collect(); if (!S
 function bindNew() {
   paintGeo();
   const app = $("#app");
-  app.oninput = e => { if (e.target.id === "mgeo") { const g = parseGeo(e.target.value); $("#mgeoMsg").innerHTML = !e.target.value ? "" : g ? '<span class="ok">✓ ' + g.lat + ', ' + g.lng + ' — <a target="_blank" href="' + gmap(g) + '">map par dekhein</a></span>' : '<span class="bad">Samajh nahi aaya — aise likhein: 24.0734, 75.0693</span>'; } if (["plotL", "plotW"].includes(e.target.dataset.k)) { const a = lw(); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
-  app.onchange = e => { const k = e.target.dataset.k || ""; if (/^flr\..+\.floor$/.test(k) && e.target.value && $$('#floors select[data-k$=".floor"]').filter(x => x.value === e.target.value).length > 3) { toast(e.target.value + " 3 baar se zyada nahi le sakte", 4000); e.target.value = ""; } if (/^risk\..+\.type$/.test(k)) { const row = e.target.closest(".rk"), t = e.target.value; row.querySelector("[data-k$='.name']").style.display = t === "Other" ? "" : "none"; row.querySelector("[data-k$='.note']").style.display = t && t !== "No risk" ? "" : "none"; } deps(); saveDraft(); };
+  app.oninput = e => { if (e.target.id === "mgeo") { const g = parseGeo(e.target.value); $("#mgeoMsg").innerHTML = !e.target.value ? "" : g ? '<span class="ok">✓ ' + g.lat + ', ' + g.lng + ' — <a target="_blank" href="' + gmap(g) + '">view on map</a></span>' : '<span class="bad">Not understood — write like: 24.0734, 75.0693</span>'; } if (["plotL", "plotW"].includes(e.target.dataset.k)) { const a = lw(); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
+  app.onchange = e => { const k = e.target.dataset.k || ""; if (/^flr\..+\.floor$/.test(k) && e.target.value && $$('#floors select[data-k$=".floor"]').filter(x => x.value === e.target.value).length > 3) { toast(e.target.value + " can be selected at most 3 times", 4000); e.target.value = ""; } if (/^risk\..+\.type$/.test(k)) { const row = e.target.closest(".rk"), t = e.target.value; row.querySelector("[data-k$='.name']").style.display = t === "Other" ? "" : "none"; row.querySelector("[data-k$='.note']").style.display = t && t !== "No risk" ? "" : "none"; } deps(); saveDraft(); };
   app.onclick = e => { if (e.target.id === "addFloor") { $("#floors").insertAdjacentHTML("beforeend", floorRow("f" + Date.now().toString(36), {})); $("#floors").lastElementChild.querySelector("select").focus(); saveDraft(); } if (e.target.id === "addRisk") { $("#risks").insertAdjacentHTML("beforeend", riskRow("c" + Date.now().toString(36), {})); $("#risks").lastElementChild.querySelector("input").focus(); saveDraft(); } if (e.target.dataset.del != null) { (e.target.closest(".flb") || e.target.closest(".row")).remove(); saveDraft(); } };
   deps();
-  setTimeout(() => { $("#sub").onclick = submit; $("#clr").onclick = () => { if (S.edit) { const id = S.edit.id; endEdit(); location.hash = "v-" + id; return; } if (!confirm("Form saaf karein?")) return; S.draft = {}; LS.set("draft", {}); S.geo = null; render(); }; });
+  setTimeout(() => { $("#sub").onclick = submit; $("#clr").onclick = () => { if (S.edit) { const id = S.edit.id; endEdit(); location.hash = "v-" + id; return; } if (!confirm("Clear the form?")) return; S.draft = {}; LS.set("draft", {}); S.geo = null; render(); }; });
 }
 async function submit() {
   const d = collect();
   const miss = [];
   const man = parseGeo(d.geoManual);
-  if (d.geoManual && !man) { toast("Manual geo-tag galat hai — aise likhein: 24.0734, 75.0693", 5000); return; }
+  if (d.geoManual && !man) { toast("Manual geo-tag is invalid — write like: 24.0734, 75.0693", 5000); return; }
   let geo = man || S.geo; if (geo && geo.saved) { geo = { ...geo }; delete geo.saved; }
-  if (!geo) miss.push("location (auto ya manual)");
+  if (!geo) miss.push("location (auto or manual)");
   if (!d.applicant) miss.push("applicant name");
   if (!/^\d{10}$/.test(d.mobile || "")) miss.push("10 digit mobile");
   if (!d.visitBy) miss.push("visit done by");
   if (!ADMIN && !S.edit) d.visitDate = today();
-  if (miss.length) { toast("Bharna baaki: " + miss.join(", "), 4500); return; }
+  if (miss.length) { toast("Please fill: " + miss.join(", "), 4500); return; }
   d.fl = floorsOf(d); delete d.flr;
   if (S.edit) {
     const E = S.edit, old = S.list.find(y => y.id === E.id) || {};
-    if (!canEdit(old)) { toast("Ye visit sirf submit karne wala ya admin edit kar sakta hai", 5000); return; }
+    if (!canEdit(old)) { toast("Only the person who submitted this visit, or admin, can edit it", 5000); return; }
     const u = { ...d, id: E.id, uid: old.uid || (sess() || {}).uid || "", geo, geoAuto: old.geoAuto || null, createdAt: old.createdAt || old.savedAt || Date.now(), visitDate: (ADMIN ? d.visitDate : old.visitDate) || d.visitDate || old.visitDate, editedAt: Date.now(), editedBy: cfg().by || (ADMIN ? "Admin" : d.visitBy), plotArea: d.plotArea || lw(d) || "", _upd: true };
     delete u.server; delete u.synced; delete u.savedAt;
     const dup = dupOf(u);
-    if (dup) { toast("Is location par ye case (" + dup.applicant + ") pehle se hai — update nahi hua", 5500); return; }
+    if (dup) { toast("This case (" + dup.applicant + ") already exists at this location — not updated", 5500); return; }
     S.list = S.list.map(y => y.id === E.id ? u : y); LS.set("visits", S.list.slice(0, 2000));
     endEdit(); location.hash = "v-" + u.id;
     const r = await push(u);
-    toast(r ? "Visit update ho gaya ✓" : "Internet/server nahi — phone mein update save hai, baad mein apne aap jayega", 4500);
+    toast(r ? "Visit updated ✓" : "No internet/server — update saved on phone, it will sync automatically later", 4500);
     return;
   }
   LS.set("by", d.visitBy);
   const v = { ...d, uid: (sess() || {}).uid || "", id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), geo, geoAuto: man && S.geo ? S.geo : null, createdAt: Date.now(), plotArea: d.plotArea || lw(d) || "" };
   const dup = dupOf(v);
-  if (dup) { toast("Ye case (" + dup.applicant + ") isi location par pehle se save hai — dobara entry nahi hogi", 5500); location.hash = "v-" + dup.id; return; }
+  if (dup) { toast("This case (" + dup.applicant + ") is already saved at this location — no duplicate entry will be made", 5500); location.hash = "v-" + dup.id; return; }
   S.list.unshift(v); LS.set("visits", S.list.slice(0, 500));
   S.draft = {}; LS.set("draft", {}); S.geo = null;
   location.hash = "v-" + v.id;
   const r = await push(v);
-  toast(r ? "Server par save ho gaya ✓" : "Internet/server nahi — phone mein save hai, baad mein apne aap jayega", 4500);
+  toast(r ? "Saved to server ✓" : "No internet/server — saved on phone, it will sync automatically later", 4500);
 }
 
 function startEdit(v) {
-  if (!canEdit(v)) { toast("Ye visit sirf submit karne wala ya admin edit kar sakta hai", 5000); return; }
+  if (!canEdit(v)) { toast("Only the person who submitted this visit, or admin, can edit it", 5000); return; }
   const d = JSON.parse(JSON.stringify(v)); const flr = {}; let n = 0;
   Object.entries(d.fl || {}).forEach(([fl, r]) => { flr["f" + (n++)] = { floor: flBase(fl), ...r }; });
   d.flr = flr; delete d.fl;
@@ -304,16 +304,16 @@ function startEdit(v) {
 }
 async function delVisit(v) {
   if (!ADMIN) return;
-  if (!confirm("Pakka delete karein?\n\n" + v.applicant + " (" + (v.mobile || "") + ")\n\nYe Sheet se bhi hamesha ke liye hat jayega.")) return;
-  const c = cfg(); const b = $("#del"); if (b) { b.disabled = true; b.textContent = "Delete ho raha…"; }
+  if (!confirm("Delete permanently?\n\n" + v.applicant + " (" + (v.mobile || "") + ")\n\nThis will also be removed from the Sheet permanently.")) return;
+  const c = cfg(); const b = $("#del"); if (b) { b.disabled = true; b.textContent = "Deleting…"; }
   try {
     if (c.url && (v.server || v.synced)) {
       const res = await fetch(c.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "delete", key: c.key, by: c.by, akey: LS.get("akey", ""), id: v.id }) });
       const j = await res.json(); if (!j.ok) { toast("Server: " + j.error, 5000); if (b) { b.disabled = false; b.textContent = "🗑 Delete"; } return; }
     }
-    S.list = S.list.filter(y => y.id !== v.id); LS.set("visits", S.list); toast("Delete ho gaya");
+    S.list = S.list.filter(y => y.id !== v.id); LS.set("visits", S.list); toast("Deleted");
     location.hash = "map";
-  } catch (e) { toast("Delete nahi hua — internet check karein", 4000); if (b) { b.disabled = false; b.textContent = "🗑 Delete"; } }
+  } catch (e) { toast("Delete failed — check internet", 4000); if (b) { b.disabled = false; b.textContent = "🗑 Delete"; } }
 }
 function endEdit() { S.edit = null; S.draft = LS.get("draft", {}); S.geo = null; }
 
@@ -323,12 +323,12 @@ async function push(v) {
   try {
     const res = await fetch(c.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: v._upd ? "update" : "save", key: c.key, by: c.by, akey: ADMIN ? LS.get("akey", "") : "", uid: sess() ? sess().uid : "", token: sess() ? sess().token : "", visit: v }) });
     const j = await res.json(); if (j.authfail && !ADMIN) { LS.set("sess", null); render(); return false; } if (!j.ok) { toast("Server: " + j.error, 5000); if (j.denied) { const x = S.list.find(y => y.id === v.id); if (x) { delete x._upd; x.synced = true; LS.set("visits", S.list); fetchAll(); } } return false; }
-    if (j.duplicate && j.existing && j.existing !== v.id) { S.list = S.list.filter(y => y.id !== v.id); LS.set("visits", S.list); toast("Ye case isi location par server par pehle se hai — dobara entry nahi hui", 5500); if (location.hash === "#v-" + v.id) location.hash = "v-" + j.existing; fetchAll(); return true; }
+    if (j.duplicate && j.existing && j.existing !== v.id) { S.list = S.list.filter(y => y.id !== v.id); LS.set("visits", S.list); toast("This case already exists on the server at this location — no duplicate entry made", 5500); if (location.hash === "#v-" + v.id) location.hash = "v-" + j.existing; fetchAll(); return true; }
     const x = S.list.find(y => y.id === v.id); if (x) { x.synced = true; delete x._upd; LS.set("visits", S.list); }
     return true;
   } catch (e) { return false; }
 }
-async function syncPending() { const p = S.list.filter(v => !v.server && !v.synced); let n = 0; for (const v of p) if (await push(v)) n++; if (n) { toast(n + " pending visit server par bheje ✓"); if (S.view !== "new") render(); } }
+async function syncPending() { const p = S.list.filter(v => !v.server && !v.synced); let n = 0; for (const v of p) if (await push(v)) n++; if (n) { toast(n + " pending visit(s) sent to server ✓"); if (S.view !== "new") render(); } }
 async function fetchAll() {
   const c = cfg(); if (!c.url) return;
   try {
@@ -346,7 +346,7 @@ window.addEventListener("offline", render);
 
 /* ======= report view + PDF ======= */
 function vView(v) {
-  if (!v) return '<div class="card">Visit nahi mila. <a href="#list">List</a></div>';
+  if (!v) return '<div class="card">Visit not found. <a href="#list">List</a></div>';
   const V = x => '<span class="v">' + esc(x == null || x === "" ? "—" : x) + '</span>';
   const kv = rows => '<table>' + rows.map((r, i) => i % 2 ? "" : '<tr><td class="k">' + esc(r[0]) + '</td><td>' + V(r[1]) + '</td>' + (rows[i + 1] ? '<td class="k">' + esc(rows[i + 1][0]) + '</td><td>' + V(rows[i + 1][1]) + '</td>' : '<td></td><td></td>') + '</tr>').join("") + '</table>';
   const sec = (t, b) => '<div class="blk"><div class="s">' + esc(t) + '</div>' + b + '</div>';
@@ -368,7 +368,7 @@ function vView(v) {
 }
 const pdfName = v => ((v.applicant || "Visit") + " " + fmtD(v.visitDate)).replace(/[^\p{L}\p{N} ()._-]/gu, "").trim() + ".pdf";
 async function makePdf(v, share) {
-  const b1 = $("#pdf"), b2 = $("#share"); b1.disabled = b2.disabled = true; toast("PDF ban rahi hai…", 8000);
+  const b1 = $("#pdf"), b2 = $("#share"); b1.disabled = b2.disabled = true; toast("Creating PDF…", 8000);
   try {
     await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
     await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
@@ -382,7 +382,7 @@ async function makePdf(v, share) {
     for (let i = 0; i < br.length - 1; i++) { const y0 = Math.round(br[i] * sc), y1 = Math.round(br[i + 1] * sc), pc = document.createElement("canvas"); pc.width = cv.width; pc.height = Math.max(1, y1 - y0); const g = pc.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, pc.width, pc.height); g.drawImage(cv, 0, y0, cv.width, y1 - y0, 0, 0, cv.width, y1 - y0); if (i) pdf.addPage(); pdf.addImage(pc.toDataURL("image/jpeg", .9), "JPEG", 0, 14, W, (y1 - y0) / sc * W / 794); }
     const blob = pdf.output("blob"), name = pdfName(v), file = new File([blob], name, { type: "application/pdf" });
     if (share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); }
-    else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); if (share) toast("Share yahan support nahi — PDF download ho gayi"); else toast("PDF download ho gayi ✓"); }
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); if (share) toast("Sharing is not supported here — PDF downloaded"); else toast("PDF downloaded ✓"); }
   } catch (e) { if (e && e.name !== "AbortError") toast("PDF error: " + (e.message || e), 5000); }
   finally { b1.disabled = b2.disabled = false; }
 }
@@ -390,14 +390,14 @@ async function makePdf(v, share) {
 /* ======= list ======= */
 function vList() {
   const q = (S.q || "").toLowerCase(); const L = S.list.filter(v => mine(v)).filter(v => !q || [v.applicant, v.mobile, v.village, v.teh, v.dist, v.bank, v.visitBy].join(" ").toLowerCase().includes(q));
-  setTimeout(() => { const s = $("#q"); if (s) s.oninput = () => { S.q = s.value; const p = s.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p, p); }; const r = $("#rf"); if (r) r.onclick = async () => { await syncPending(); await fetchAll(); toast("Refresh ho gaya"); render(); }; });
-  return '<div class="card"><div class="row"><input id="q" placeholder="Naam, mobile, gaon…" value="' + esc(S.q || "") + '" style="flex:1;border:1px solid #cfd6e4;border-radius:8px;padding:10px;min-height:44px"><button class="btn gh" id="rf">↻</button></div></div><div class="card">' +
-    (L.map(v => '<div class="item" onclick="location.hash=\'v-' + esc(v.id) + '\'"><div class="sp"><div class="t">' + esc(v.applicant) + ' <span class="mute">' + esc(v.mobile) + '</span></div><div class="mute">' + esc([v.village, v.teh, v.bank].filter(Boolean).join(" · ")) + ' · ' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '</div></div>' + (v.server || v.synced ? '' : '<span class="tag p">pending</span>') + '</div>').join("") || (cfg().by || ADMIN ? '<div class="mute">Abhi aapki koi visit nahi.</div>' : '<div class="mute">Apni visits dekhne ke liye ⚙ Settings mein "Mera naam" bharein.</div>')) + '</div>';
+  setTimeout(() => { const s = $("#q"); if (s) s.oninput = () => { S.q = s.value; const p = s.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p, p); }; const r = $("#rf"); if (r) r.onclick = async () => { await syncPending(); await fetchAll(); toast("Refreshed"); render(); }; });
+  return '<div class="card"><div class="row"><input id="q" placeholder="Name, mobile, village…" value="' + esc(S.q || "") + '" style="flex:1;border:1px solid #cfd6e4;border-radius:8px;padding:10px;min-height:44px"><button class="btn gh" id="rf">↻</button></div></div><div class="card">' +
+    (L.map(v => '<div class="item" onclick="location.hash=\'v-' + esc(v.id) + '\'"><div class="sp"><div class="t">' + esc(v.applicant) + ' <span class="mute">' + esc(v.mobile) + '</span></div><div class="mute">' + esc([v.village, v.teh, v.bank].filter(Boolean).join(" · ")) + ' · ' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '</div></div>' + (v.server || v.synced ? '' : '<span class="tag p">pending</span>') + '</div>').join("") || (cfg().by || ADMIN ? '<div class="mute">You have no visits yet.</div>' : '<div class="mute">To see your visits, enter "My name" in ⚙ Settings.</div>')) + '</div>';
 }
 
 /* ======= map ======= */
 function drawMap() {
-  if (!window.L) { $("#map").innerHTML = '<div style="padding:20px">Map load nahi hua — internet check karein.</div>'; return; }
+  if (!window.L) { $("#map").innerHTML = '<div style="padding:20px">Map did not load — check internet.</div>'; return; }
   S.map = L.map("map").setView([24.07, 75.07], 9);
   const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
   const sat = L.layerGroup([L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery © Esri" }),
@@ -416,11 +416,11 @@ function geoSearch() {
   if (!ll) { const ml = q.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || q.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/); if (ml) ll = [+ml[1], +ml[2]]; }
   if (ll) {
     if (S.sPin) S.sPin.remove();
-    S.sPin = L.marker(ll).addTo(S.map).bindPopup("📍 " + ll[0].toFixed(6) + ", " + ll[1].toFixed(6) + '<br><a target="_blank" href="https://www.google.com/maps?q=' + ll[0] + ',' + ll[1] + '">Google Maps me kholein</a>').openPopup();
+    S.sPin = L.marker(ll).addTo(S.map).bindPopup("📍 " + ll[0].toFixed(6) + ", " + ll[1].toFixed(6) + '<br><a target="_blank" href="https://www.google.com/maps?q=' + ll[0] + ',' + ll[1] + '">Open in Google Maps</a>').openPopup();
     S.follow = true; S.map.setView(ll, 18); return;
   }
   const t = q.toLowerCase(), hit = filtered().filter(v => [v.applicant, v.mobile, v.village, v.bank, v.teh].some(x => String(x || "").toLowerCase().includes(t)));
-  if (!hit.length) { toast("Kuch nahi mila"); return; }
+  if (!hit.length) { toast("Nothing found"); return; }
   S.follow = true; S.map.fitBounds(hit.map(v => [v.geo.lat, v.geo.lng]), { padding: [40, 40], maxZoom: 17 }); toast(hit.length + " visit mili");
 }
 function filtered() { const f = ($("#mf") || {}).value || "all", now = Date.now(); return S.list.filter(v => v.geo && v.geo.lat && (f === "all" || (f === "today" ? v.visitDate === today() : now - new Date(v.visitDate || v.createdAt).getTime() <= +f * 864e5))); }
@@ -434,8 +434,8 @@ function drawMarkers() {
   if (S.map) S.map.once("dragstart", () => { S.follow = false; });
 }
 function startLive() {   // one-shot: only when "Live location" is tapped; map is not moved again after that
-  if (!navigator.geolocation) { toast("Is phone mein location support nahi"); return; }
-  const b = $("#me"); if (b) { b.disabled = true; b.textContent = "📍 Dhoondh rahe hain…"; }
+  if (!navigator.geolocation) { toast("Location is not supported on this phone"); return; }
+  const b = $("#me"); if (b) { b.disabled = true; b.textContent = "📍 Searching…"; }
   navigator.geolocation.getCurrentPosition(p => {
     if (b) { b.disabled = false; b.textContent = "📍 Live location"; }
     const ll = [p.coords.latitude, p.coords.longitude], acc = Math.round(p.coords.accuracy || 0);
@@ -450,57 +450,57 @@ function startLive() {   // one-shot: only when "Live location" is tapped; map i
 }
 function stopLive() { S.liveDot = S.liveAcc = null; S.follow = false; }
 function kml() {
-  const L2 = filtered(); if (!L2.length) { toast("Koi visit nahi"); return; }
+  const L2 = filtered(); if (!L2.length) { toast("No visits"); return; }
   const x = s => String(s || "").replace(/[<>&]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]));
   const k = '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Nandani Visits</name>' + L2.map(v => '<Placemark><name>' + x(v.applicant) + '</name><description>' + x([v.mobile, v.village, v.teh, v.bank, v.visitDate, v.visitBy].filter(Boolean).join(" | ")) + '</description><Point><coordinates>' + v.geo.lng + ',' + v.geo.lat + ',0</coordinates></Point></Placemark>').join("") + '</Document></kml>';
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([k], { type: "application/vnd.google-earth.kml+xml" })); a.download = "Nandani Visits.kml"; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000);
-  toast("Google My Maps → Create map → Import → ye KML file", 5000);
+  toast("Google My Maps → Create map → Import → this KML file", 5000);
 }
 
 /* ======= login / staff / fuel ======= */
 const POSTJ = (o) => { const c = cfg(); return fetch(c.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ key: c.key, ...o }) }).then(r => r.json()); };
 function vLogin() {
   setTimeout(() => { const b = $("#lg"); if (b) b.onclick = doLogin; const p = $("#lpw"); if (p) p.onkeydown = e => { if (e.key === "Enter") doLogin(); }; });
-  return '<div class="card"><h2>Login</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Employee ID</label><input id="lid" autocapitalize="off" autocomplete="username"></div><div class="f"><label>Password</label><input id="lpw" type="password" autocomplete="current-password"></div><button class="btn g2 big" id="lg">Login</button></div><div class="mute" style="margin-top:8px">ID / password nahi hai to admin se maangein.</div></div>';
+  return '<div class="card"><h2>Login</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Employee ID</label><input id="lid" autocapitalize="off" autocomplete="username"></div><div class="f"><label>Password</label><input id="lpw" type="password" autocomplete="current-password"></div><button class="btn g2 big" id="lg">Login</button></div><div class="mute" style="margin-top:8px">No ID / password yet? Ask your admin.</div></div>';
 }
 async function doLogin() {
-  const id = $("#lid").value.trim(), pw = $("#lpw").value; if (!id || !pw) { toast("ID aur password bharein"); return; }
-  const b = $("#lg"); b.disabled = true; b.textContent = "Login ho raha…";
+  const id = $("#lid").value.trim(), pw = $("#lpw").value; if (!id || !pw) { toast("Enter ID and password"); return; }
+  const b = $("#lg"); b.disabled = true; b.textContent = "Logging in…";
   try {
     const j = await POSTJ({ action: "login", uid: id, pw });
-    if (!j.ok) { toast(j.error || "Login nahi hua", 4500); b.disabled = false; b.textContent = "Login"; return; }
-    LS.set("sess", { ...j.user, token: j.token }); LS.set("by", j.user.name); S.geo = null; toast("Namaste " + j.user.name); location.hash = "new"; render(); syncPending(); fetchAll();
-  } catch (e) { toast("Server se connect nahi hua", 4000); b.disabled = false; b.textContent = "Login"; }
+    if (!j.ok) { toast(j.error || "Login failed", 4500); b.disabled = false; b.textContent = "Login"; return; }
+    LS.set("sess", { ...j.user, token: j.token }); LS.set("by", j.user.name); S.geo = null; toast("Welcome " + j.user.name); location.hash = "new"; render(); syncPending(); fetchAll();
+  } catch (e) { toast("Could not connect to server", 4000); b.disabled = false; b.textContent = "Login"; }
 }
 async function loadUsers() { const j = await POSTJ({ action: "users", akey: LS.get("akey", "") }); if (!j.ok) throw new Error(j.error); S.users = j.users; return j.users; }
 
-function vStaff() { setTimeout(async () => { try { await loadUsers(); drawStaff(); } catch (e) { const o = $("#stf"); if (o) o.innerHTML = '<div class="card">' + esc(e.message || "Server error") + '</div>'; } }); return '<div id="stf"><div class="mute">Load ho raha…</div></div>'; }
+function vStaff() { setTimeout(async () => { try { await loadUsers(); drawStaff(); } catch (e) { const o = $("#stf"); if (o) o.innerHTML = '<div class="card">' + esc(e.message || "Server error") + '</div>'; } }); return '<div id="stf"><div class="mute">Loading…</div></div>'; }
 function drawStaff(ed) {
   const U = S.users || [], e = ed || {};
-  const list = U.map(u => '<div class="item" data-u="' + esc(u.uid) + '"><div class="sp"><div class="t">' + esc(u.name) + ' <span class="mute">' + esc(u.uid) + '</span></div><div class="mute">Base: ' + esc(u.baseName || "—") + (u.baseLat !== "" ? " ✓" : " (location nahi)") + ' · ₹' + esc(u.rate) + '/km</div></div>' + (u.active ? "" : '<span class="tag p">band</span>') + '<span class="tag">Edit</span></div>').join("") || '<div class="mute">Abhi koi employee nahi.</div>';
+  const list = U.map(u => '<div class="item" data-u="' + esc(u.uid) + '"><div class="sp"><div class="t">' + esc(u.name) + ' <span class="mute">' + esc(u.uid) + '</span></div><div class="mute">Base: ' + esc(u.baseName || "—") + (u.baseLat !== "" ? " ✓" : " (no location)") + ' · ₹' + esc(u.rate) + '/km</div></div>' + (u.active ? "" : '<span class="tag p">inactive</span>') + '<span class="tag">Edit</span></div>').join("") || '<div class="mute">No employees yet.</div>';
   $("#stf").innerHTML = '<div class="card"><h2>Employees (' + U.length + ')</h2>' + list + '</div>' +
-    '<div class="card"><h2>' + (e.uid ? "Edit: " + esc(e.name) : "Naya employee") + '</h2><div class="g" style="grid-template-columns:1fr">' +
-    '<div class="f"><label>Naam (Visit done by me yahi aayega)</label><input id="su_n" value="' + esc(e.name || "") + '"></div>' +
-    '<div class="f"><label>Employee ID (login ke liye)</label><input id="su_i" autocapitalize="off" value="' + esc(e.uid || "") + '"' + (e.uid ? " readonly" : "") + '></div>' +
-    '<div class="f"><label>Password' + (e.uid ? " (badalna ho tabhi likhein)" : "") + '</label><input id="su_p" placeholder="' + (e.uid ? "khali = same rahega" : "kam se kam 4 akshar") + '"></div>' +
-    '<div class="f"><label>Base place (jaise Mandsaur)</label><input id="su_b" value="' + esc(e.baseName || "") + '"></div>' +
+    '<div class="card"><h2>' + (e.uid ? "Edit: " + esc(e.name) : "New employee") + '</h2><div class="g" style="grid-template-columns:1fr">' +
+    '<div class="f"><label>Name (shown in "Visit done by")</label><input id="su_n" value="' + esc(e.name || "") + '"></div>' +
+    '<div class="f"><label>Employee ID (for login)</label><input id="su_i" autocapitalize="off" value="' + esc(e.uid || "") + '"' + (e.uid ? " readonly" : "") + '></div>' +
+    '<div class="f"><label>Password' + (e.uid ? " (type only to change)" : "") + '</label><input id="su_p" placeholder="' + (e.uid ? "blank = unchanged" : "at least 4 characters") + '"></div>' +
+    '<div class="f"><label>Base place (e.g. Mandsaur)</label><input id="su_b" value="' + esc(e.baseName || "") + '"></div>' +
     '<div class="f"><label>Base geo tag (24.0734, 75.0693)</label><input id="su_g" value="' + esc(e.baseLat !== undefined && e.baseLat !== "" ? e.baseLat + ", " + e.baseLng : "") + '"></div>' +
-    '<button class="btn gh" id="su_loc">📍 Meri abhi ki location lo</button>' +
+    '<button class="btn gh" id="su_loc">📍 Use my current location</button>' +
     '<div class="f"><label>Fuel rate (₹ / km)</label><input id="su_r" type="number" step="0.1" value="' + esc(e.rate || 3) + '"></div>' +
-    '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="su_a" ' + (e.active === false ? "" : "checked") + '> Account chalu hai</label>' +
-    '<button class="btn g2 big" id="su_s">' + (e.uid ? "Update" : "Employee banao") + '</button>' +
-    (e.uid ? '<button class="btn gh" id="su_x">Naya form</button><button class="btn gh" id="su_d" style="color:#c62828">🗑 Account delete</button>' : "") + '</div></div>';
+    '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="su_a" ' + (e.active === false ? "" : "checked") + '> Account active</label>' +
+    '<button class="btn g2 big" id="su_s">' + (e.uid ? "Update" : "Create employee") + '</button>' +
+    (e.uid ? '<button class="btn gh" id="su_x">New form</button><button class="btn gh" id="su_d" style="color:#c62828">🗑 Delete account</button>' : "") + '</div></div>';
   $$("#stf [data-u]").forEach(el => el.onclick = () => { drawStaff(S.users.find(u => u.uid === el.dataset.u)); window.scrollTo(0, document.body.scrollHeight); });
-  $("#su_loc").onclick = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { $("#su_g").value = p.coords.latitude.toFixed(6) + ", " + p.coords.longitude.toFixed(6); }, () => toast("Location nahi mili"), { enableHighAccuracy: true, timeout: 15000 }) : toast("Location support nahi");
+  $("#su_loc").onclick = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { $("#su_g").value = p.coords.latitude.toFixed(6) + ", " + p.coords.longitude.toFixed(6); }, () => toast("Could not get location"), { enableHighAccuracy: true, timeout: 15000 }) : toast("Location not supported");
   $("#su_s").onclick = async () => {
     const n = $("#su_n").value.trim(), i = $("#su_i").value.trim(), pw = $("#su_p").value, g = $("#su_g").value.trim() ? parseGeo($("#su_g").value) : null;
-    if (!n || !i) { toast("Naam aur ID bharein"); return; }
-    if (!e.uid && pw.length < 4) { toast("Password kam se kam 4 akshar ka rakhein"); return; }
-    if ($("#su_g").value.trim() && !g) { toast("Geo tag galat hai — aise likhein: 24.0734, 75.0693", 4500); return; }
-    try { const j = await POSTJ({ action: "userSave", akey: LS.get("akey", ""), user: { uid: i, name: n, pw, baseName: $("#su_b").value.trim(), baseLat: g ? g.lat : "", baseLng: g ? g.lng : "", rate: +$("#su_r").value || 3, active: $("#su_a").checked } }); if (!j.ok) { toast(j.error, 4500); return; } toast("Save ho gaya ✓"); await loadUsers(); drawStaff(); } catch (x) { toast("Server se connect nahi hua", 4000); }
+    if (!n || !i) { toast("Enter name and ID"); return; }
+    if (!e.uid && pw.length < 4) { toast("Password must be at least 4 characters"); return; }
+    if ($("#su_g").value.trim() && !g) { toast("Invalid geo tag — write like: 24.0734, 75.0693", 4500); return; }
+    try { const j = await POSTJ({ action: "userSave", akey: LS.get("akey", ""), user: { uid: i, name: n, pw, baseName: $("#su_b").value.trim(), baseLat: g ? g.lat : "", baseLng: g ? g.lng : "", rate: +$("#su_r").value || 3, active: $("#su_a").checked } }); if (!j.ok) { toast(j.error, 4500); return; } toast("Saved ✓"); await loadUsers(); drawStaff(); } catch (x) { toast("Could not connect to server", 4000); }
   };
   if ($("#su_x")) $("#su_x").onclick = () => drawStaff();
-  if ($("#su_d")) $("#su_d").onclick = async () => { if (!confirm(e.name + " ka account delete karein? Uski purani visits waise hi rahengi.")) return; try { const j = await POSTJ({ action: "userDel", akey: LS.get("akey", ""), uid: e.uid }); if (!j.ok) { toast(j.error, 4500); return; } toast("Delete ho gaya"); await loadUsers(); drawStaff(); } catch (x) { toast("Server se connect nahi hua", 4000); } };
+  if ($("#su_d")) $("#su_d").onclick = async () => { if (!confirm(e.name + "'s account will be deleted. Their past visits will remain.")) return; try { const j = await POSTJ({ action: "userDel", akey: LS.get("akey", ""), uid: e.uid }); if (!j.ok) { toast(j.error, 4500); return; } toast("Deleted"); await loadUsers(); drawStaff(); } catch (x) { toast("Could not connect to server", 4000); } };
 }
 
 /* ---- fuel / km ---- */
@@ -518,7 +518,7 @@ async function calcUser(u, mo) {
   const vs = S.list.filter(v => v.geo && v.geo.lat && String(v.visitDate || "").slice(0, 7) === mo && ((v.uid && String(v.uid).toLowerCase() === String(u.uid).toLowerCase()) || norm(v.visitBy) === norm(u.name)));
   const out = { user: u, days: [], totalKm: 0, visits: vs.length, approx: false };
   if (!vs.length) return out;
-  if (u.baseLat === "" || u.baseLat == null) { out.err = "Base location nahi hai"; return out; }
+  if (u.baseLat === "" || u.baseLat == null) { out.err = "No base location"; return out; }
   const base = { lat: +u.baseLat, lng: +u.baseLng }, bn = u.baseName || "Base";
   const byDay = {}; vs.forEach(v => (byDay[v.visitDate] = byDay[v.visitDate] || []).push(v));
   for (const date of Object.keys(byDay).sort()) {
@@ -531,16 +531,16 @@ async function calcUser(u, mo) {
 }
 function vFuel() {
   setTimeout(() => { $("#fgo").onclick = fuelRun; fuelRun(); });
-  return '<div class="card"><div class="row" style="gap:8px"><input type="month" id="fm" value="' + (S.fuelMo || today().slice(0, 7)) + '" style="flex:1"><button class="btn" id="fgo">Dikhao</button></div><div class="mute" style="margin-top:6px">Base → visit 1 → visit 2 → … → base. Km sadak ke raaste se (visit ke geo tag se).</div></div><div id="fout"></div>';
+  return '<div class="card"><div class="row" style="gap:8px"><input type="month" id="fm" value="' + (S.fuelMo || today().slice(0, 7)) + '" style="flex:1"><button class="btn" id="fgo">Show</button></div><div class="mute" style="margin-top:6px">Base → visit 1 → visit 2 → … → base. Km by road (from visit geo tags).</div></div><div id="fout"></div>';
 }
 async function fuelRun() {
   const mo = $("#fm").value || today().slice(0, 7); S.fuelMo = mo; const out = $("#fout");
-  out.innerHTML = '<div class="card mute" id="fprog">Visits la rahe hain…</div>';
+  out.innerHTML = '<div class="card mute" id="fprog">Loading visits…</div>';
   await fetchAll();
   let users;
   try { users = ADMIN ? (await loadUsers()).filter(u => u.active) : [sess()]; } catch (e) { out.innerHTML = '<div class="card">' + esc(e.message || "Error") + '</div>'; return; }
   const R = [];
-  for (let i = 0; i < users.length; i++) { const p = $("#fprog"); if (p) p.textContent = "Km nikal rahe hain… " + (i + 1) + " / " + users.length + " (" + users[i].name + ")"; R.push(await calcUser(users[i], mo)); }
+  for (let i = 0; i < users.length; i++) { const p = $("#fprog"); if (p) p.textContent = "Calculating km… " + (i + 1) + " / " + users.length + " (" + users[i].name + ")"; R.push(await calcUser(users[i], mo)); }
   S.fuelR = R; drawFuel(ADMIN ? null : users[0].uid);
 }
 function drawFuel(uid) {
@@ -548,25 +548,25 @@ function drawFuel(uid) {
   const tkm = R.reduce((a, r) => a + r.totalKm, 0), tfu = R.reduce((a, r) => a + r.totalKm * (+r.user.rate || 3), 0), mx = Math.max(1, ...R.map(r => r.totalKm));
   let h = "";
   if (ADMIN) {
-    h += '<div class="card"><h2>Sabhi employees — ' + esc(monLabel(mo)) + '</h2>' +
-      R.map(r => '<div class="item" data-f="' + esc(r.user.uid) + '"><div class="sp"><div class="t">' + esc(r.user.name) + '</div><div style="background:#e8edf6;border-radius:4px;height:8px;margin:5px 0"><div style="background:#1b2a4a;height:8px;border-radius:4px;width:' + Math.round(r.totalKm / mx * 100) + '%"></div></div><div class="mute">' + r.visits + ' visit · ' + r.days.length + ' din · ' + r.totalKm + ' km · ₹' + Math.round(r.totalKm * (+r.user.rate || 3)) + (r.err ? ' · ⚠ ' + esc(r.err) : "") + (r.approx ? " · ~approx" : "") + '</div></div></div>').join("") +
-      '<div style="margin-top:10px;font-weight:700">Total: ' + tkm + ' km · ₹' + Math.round(tfu) + '</div><button class="btn g2 big" id="xall" style="margin-top:10px">⬇ Excel (sabhi employees, alag sheet + dashboard)</button></div>';
+    h += '<div class="card"><h2>All employees — ' + esc(monLabel(mo)) + '</h2>' +
+      R.map(r => '<div class="item" data-f="' + esc(r.user.uid) + '"><div class="sp"><div class="t">' + esc(r.user.name) + '</div><div style="background:#e8edf6;border-radius:4px;height:8px;margin:5px 0"><div style="background:#1b2a4a;height:8px;border-radius:4px;width:' + Math.round(r.totalKm / mx * 100) + '%"></div></div><div class="mute">' + r.visits + ' visit · ' + r.days.length + ' days · ' + r.totalKm + ' km · ₹' + Math.round(r.totalKm * (+r.user.rate || 3)) + (r.err ? ' · ⚠ ' + esc(r.err) : "") + (r.approx ? " · ~approx" : "") + '</div></div></div>').join("") +
+      '<div style="margin-top:10px;font-weight:700">Total: ' + tkm + ' km · ₹' + Math.round(tfu) + '</div><button class="btn g2 big" id="xall" style="margin-top:10px">⬇ Excel (all employees, separate sheets + dashboard)</button></div>';
   }
   const sel = uid ? R.find(r => r.user.uid === uid) : null;
   if (sel) {
     const rate = +sel.user.rate || 3;
-    h += '<div class="card"><h2>' + esc(sel.user.name) + ' — ' + esc(monLabel(mo)) + '</h2><div class="mute">' + sel.visits + ' visit · ' + sel.days.length + ' din · <b>' + sel.totalKm + ' km</b> × ₹' + rate + ' = <b>₹' + Math.round(sel.totalKm * rate) + '</b>' + (sel.approx ? " (kuch km andaza — route nahi mila)" : "") + '</div>' + (sel.err ? '<div class="mute" style="color:#c62828">⚠ ' + esc(sel.err) + ' (Admin → Staff me base geo tag daalein)</div>' : "") +
+    h += '<div class="card"><h2>' + esc(sel.user.name) + ' — ' + esc(monLabel(mo)) + '</h2><div class="mute">' + sel.visits + ' visit · ' + sel.days.length + ' days · <b>' + sel.totalKm + ' km</b> × ₹' + rate + ' = <b>₹' + Math.round(sel.totalKm * rate) + '</b>' + (sel.approx ? " (some km estimated — route not found)" : "") + '</div>' + (sel.err ? '<div class="mute" style="color:#c62828">⚠ ' + esc(sel.err) + ' (Admin → Staff: set the base geo tag)</div>' : "") +
       sel.days.map(d => '<div style="margin-top:10px;font-weight:700">' + esc(fmtD(d.date)) + ' <span class="mute">· ' + d.km + ' km</span></div>' + d.rows.map(x => '<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px"><div style="flex:1">' + esc(x.from) + ' → ' + esc(x.to) + (x.app ? '<div class="mute">' + esc(x.app) + '</div>' : "") + '</div><div><b>' + x.km + '</b> km</div></div>').join("")).join("") +
       '<button class="btn g2 big" id="x1" style="margin-top:12px">⬇ Excel (' + esc(sel.user.name) + ')</button></div>';
-  } else if (ADMIN) h += '<div class="mute" style="padding:6px">Kisi employee par tap karein — din-wise route dikhega.</div>';
+  } else if (ADMIN) h += '<div class="mute" style="padding:6px">Tap an employee to see the day-wise route.</div>';
   out.innerHTML = h;
   $$("#fout [data-f]").forEach(el => el.onclick = () => { drawFuel(el.dataset.f); setTimeout(() => { const x = $("#x1"); if (x) x.scrollIntoView({ behavior: "smooth", block: "center" }); }, 50); });
   if ($("#xall")) $("#xall").onclick = () => fuelXlsx(R);
   if ($("#x1")) $("#x1").onclick = () => fuelXlsx([sel]);
 }
 async function fuelXlsx(list) {
-  toast("Excel ban rahi hai…", 2500);
-  try { await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"); } catch (e) { toast("Excel library load nahi hui — internet check karein", 4500); return; }
+  toast("Creating Excel…", 2500);
+  try { await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"); } catch (e) { toast("Excel library failed to load — check internet", 4500); return; }
   const mo = S.fuelMo, ML = monLabel(mo), wb = new ExcelJS.Workbook(), navy = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1F3864" } };
   const bd = { top: { style: "thin", color: { argb: "FFBFC7D5" } }, left: { style: "thin", color: { argb: "FFBFC7D5" } }, bottom: { style: "thin", color: { argb: "FFBFC7D5" } }, right: { style: "thin", color: { argb: "FFBFC7D5" } } };
   const dash = wb.addWorksheet("Dashboard"); const names = new Set(["dashboard", "lists"]); const info = [];
@@ -602,7 +602,7 @@ async function fuelXlsx(list) {
     info.push({ r, nm, tot, rate });
   }
   dash.mergeCells("A1:I1"); dash.getCell("A1").value = "FUEL EXPENSE DASHBOARD  |  " + ML; dash.getCell("A1").fill = navy; dash.getCell("A1").font = { bold: true, size: 15, color: { argb: "FFFFFFFF" } }; dash.getRow(1).height = 28;
-  dash.mergeCells("A2:I2"); dash.getCell("A2").value = "Nandani Associates — sabhi employees ka km aur fuel amount (rate har employee ki sheet me badal sakte hain)"; dash.getCell("A2").font = { italic: true, color: { argb: "FF555555" } };
+  dash.mergeCells("A2:I2"); dash.getCell("A2").value = "Nandani Associates — km and fuel amount of all employees (the rate can be changed in each employee sheet)"; dash.getCell("A2").font = { italic: true, color: { argb: "FF555555" } };
   ["S. No.", "Employee", "ID", "Base", "Days", "Visits", "Total KM", "Fuel Amount (₹)", "KM chart"].forEach((t, i) => { const c = dash.getCell(4, i + 1); c.value = t; c.fill = navy; c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; c.border = bd; });
   [8, 26, 14, 18, 8, 9, 12, 18, 34].forEach((w, i) => dash.getColumn(i + 1).width = w);
   const f0 = 5, fl = 4 + info.length, mxk = Math.max(1, ...info.map(x => x.r.totalKm));
@@ -628,12 +628,12 @@ async function fuelXlsx(list) {
 /* ======= admin dashboard ======= */
 function barRows(arr, color, fmt) {
   const mx = Math.max(1, ...arr.map(a => a[1]));
-  return arr.map(a => '<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>' + esc(a[0]) + '</span><b>' + (fmt ? fmt(a[1]) : a[1]) + '</b></div><div style="background:#e8edf6;border-radius:4px;height:7px"><div style="background:' + (color || "#1b2a4a") + ';height:7px;border-radius:4px;width:' + Math.round(a[1] / mx * 100) + '%"></div></div></div>').join("") || '<div class="mute">Data nahi hai</div>';
+  return arr.map(a => '<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>' + esc(a[0]) + '</span><b>' + (fmt ? fmt(a[1]) : a[1]) + '</b></div><div style="background:#e8edf6;border-radius:4px;height:7px"><div style="background:' + (color || "#1b2a4a") + ';height:7px;border-radius:4px;width:' + Math.round(a[1] / mx * 100) + '%"></div></div></div>').join("") || '<div class="mute">No data</div>';
 }
 const tally = (L, f) => { const m = {}; L.forEach(v => { const k = String(f(v) || "—").trim() || "—"; m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
 function vDash() {
   setTimeout(() => { const m = $("#dm"); if (m) m.onchange = () => { S.dashMo = m.value; drawDash(); }; drawDash(); fetchAll().then(() => { if (S.view === "dash") drawDash(true); }); });
-  return '<div class="card"><div class="row" style="gap:8px;align-items:center"><b style="flex:1">📊 Dashboard</b><input type="month" id="dm" value="' + (S.dashMo || today().slice(0, 7)) + '"></div></div><div id="dvisit"></div><div id="dfuel"><div class="card mute">Fuel data aa raha hai…</div></div>';
+  return '<div class="card"><div class="row" style="gap:8px;align-items:center"><b style="flex:1">📊 Dashboard</b><input type="month" id="dm" value="' + (S.dashMo || today().slice(0, 7)) + '"></div></div><div id="dvisit"></div><div id="dfuel"><div class="card mute">Loading fuel data…</div></div>';
 }
 function drawDash(noFuel) {
   const mo = $("#dm") ? $("#dm").value : today().slice(0, 7); S.dashMo = mo;
@@ -642,12 +642,12 @@ function drawDash(noFuel) {
   const kpi = (n, t) => '<div style="flex:1;min-width:92px;background:#f3f6fc;border-radius:10px;padding:10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#1b2a4a">' + n + '</div><div class="mute" style="font-size:12px">' + t + '</div></div>';
   const days = {}; L.forEach(v => { const d = v.visitDate; if (d) days[d] = (days[d] || 0) + 1; });
   const dk = Object.keys(days).sort(), dmx = Math.max(1, ...dk.map(k => days[k]));
-  const trend = dk.length ? '<div style="display:flex;align-items:flex-end;gap:3px;height:90px;overflow-x:auto;padding-top:6px">' + dk.map(k => '<div title="' + esc(fmtD(k)) + ': ' + days[k] + '" style="flex:0 0 14px;text-align:center;font-size:9px"><div style="height:' + Math.max(4, Math.round(days[k] / dmx * 66)) + 'px;background:#2e7d32;border-radius:3px 3px 0 0"></div>' + k.slice(8) + '</div>').join("") + '</div>' : '<div class="mute">Is mahine koi visit nahi</div>';
+  const trend = dk.length ? '<div style="display:flex;align-items:flex-end;gap:3px;height:90px;overflow-x:auto;padding-top:6px">' + dk.map(k => '<div title="' + esc(fmtD(k)) + ': ' + days[k] + '" style="flex:0 0 14px;text-align:center;font-size:9px"><div style="height:' + Math.max(4, Math.round(days[k] / dmx * 66)) + 'px;background:#2e7d32;border-radius:3px 3px 0 0"></div>' + k.slice(8) + '</div>').join("") + '</div>' : '<div class="mute">No visits this month</div>';
   const by = tally(L, v => v.visitBy);
-  const me = sess(), hello = ADMIN ? "" : '<div style="background:linear-gradient(135deg,#1b2a4a,#34508a);color:#fff;border-radius:12px;padding:14px 16px;margin-bottom:10px"><div style="font-size:12px;opacity:.8">Namaste</div><div style="font-size:20px;font-weight:800">' + esc(me.name) + '</div><div style="font-size:12px;opacity:.8;margin-top:2px">ID: ' + esc(me.uid) + (me.baseName ? ' · Base: ' + esc(me.baseName) : "") + '</div></div>';
-  const recent = ADMIN ? "" : '<div class="card"><h2>Haal ki visits</h2>' + (all.slice(0, 5).map(v => '<div class="item" onclick="location.hash=\'v-' + esc(v.id) + '\'"><div class="sp"><div class="t">' + esc(v.applicant) + '</div><div class="mute">' + esc([placeOf(v), fmtD(v.visitDate), v.bank].filter(Boolean).join(" · ")) + '</div></div><span class="tag">Dekho</span></div>').join("") || '<div class="mute">Abhi koi visit nahi</div>') + '</div>';
-  $("#dvisit").innerHTML = hello + '<div class="card"><h2>Visit data — ' + esc(monLabel(mo)) + '</h2><div style="display:flex;gap:8px;flex-wrap:wrap">' + kpi(L.length, "Is mahine") + kpi(all.filter(v => v.visitDate === td).length, "Aaj") + kpi(all.filter(v => (v.visitDate || "") >= d7).length, "Last 7 din") + (ADMIN ? kpi(by.filter(x => x[0] !== "—").length, "Active employees") : kpi(dk.length, "Din chale")) + kpi(all.length, "Total (sabhi)") + '</div></div>' +
-    '<div class="card"><h2>Din-wise visits</h2>' + trend + '</div>' +
+  const me = sess(), hello = ADMIN ? "" : '<div style="background:linear-gradient(135deg,#1b2a4a,#34508a);color:#fff;border-radius:12px;padding:14px 16px;margin-bottom:10px"><div style="font-size:12px;opacity:.8">Welcome</div><div style="font-size:20px;font-weight:800">' + esc(me.name) + '</div><div style="font-size:12px;opacity:.8;margin-top:2px">ID: ' + esc(me.uid) + (me.baseName ? ' · Base: ' + esc(me.baseName) : "") + '</div></div>';
+  const recent = ADMIN ? "" : '<div class="card"><h2>Recent visits</h2>' + (all.slice(0, 5).map(v => '<div class="item" onclick="location.hash=\'v-' + esc(v.id) + '\'"><div class="sp"><div class="t">' + esc(v.applicant) + '</div><div class="mute">' + esc([placeOf(v), fmtD(v.visitDate), v.bank].filter(Boolean).join(" · ")) + '</div></div><span class="tag">View</span></div>').join("") || '<div class="mute">No visits yet</div>') + '</div>';
+  $("#dvisit").innerHTML = hello + '<div class="card"><h2>Visit data — ' + esc(monLabel(mo)) + '</h2><div style="display:flex;gap:8px;flex-wrap:wrap">' + kpi(L.length, "This month") + kpi(all.filter(v => v.visitDate === td).length, "Today") + kpi(all.filter(v => (v.visitDate || "") >= d7).length, "Last 7 days") + (ADMIN ? kpi(by.filter(x => x[0] !== "—").length, "Active employees") : kpi(dk.length, "Days worked")) + kpi(all.length, "Total (all)") + '</div></div>' +
+    '<div class="card"><h2>Daily visits</h2>' + trend + '</div>' +
     (ADMIN ? '<div class="card"><h2>Employee-wise</h2>' + barRows(by, "#1b2a4a") + '</div>' : "") +
     '<div class="card"><h2>Bank / Client-wise</h2>' + barRows(tally(L, v => v.bank), "#e65100") + '</div>' +
     '<div class="card"><h2>Visit type</h2>' + barRows(tally(L, v => v.visitType), "#6a1b9a") + '</div>' +
@@ -656,39 +656,39 @@ function drawDash(noFuel) {
 }
 async function dashFuel(mo) {
   const o = $("#dfuel"); if (!o) return; const tok = S.dfTok = (S.dfTok || 0) + 1;
-  o.innerHTML = '<div class="card mute" id="dfp">⛽ Fuel km nikal rahe hain…</div>';
-  let users; try { users = ADMIN ? (await loadUsers()).filter(u => u.active) : [sess()]; } catch (e) { o.innerHTML = '<div class="card"><h2>⛽ Fuel</h2><div class="mute">' + esc(e.message || "Error") + ' — Settings me Admin key bharein.</div></div>'; return; }
-  if (!users.length) { o.innerHTML = '<div class="card"><h2>⛽ Fuel</h2><div class="mute">Pehle 👥 Staff me employees banayein.</div></div>'; return; }
+  o.innerHTML = '<div class="card mute" id="dfp">⛽ Calculating fuel km…</div>';
+  let users; try { users = ADMIN ? (await loadUsers()).filter(u => u.active) : [sess()]; } catch (e) { o.innerHTML = '<div class="card"><h2>⛽ Fuel</h2><div class="mute">' + esc(e.message || "Error") + ' — enter the Admin key in Settings.</div></div>'; return; }
+  if (!users.length) { o.innerHTML = '<div class="card"><h2>⛽ Fuel</h2><div class="mute">First create employees in 👥 Staff.</div></div>'; return; }
   const R = [];
-  for (let i = 0; i < users.length; i++) { if (tok !== S.dfTok || S.view !== "dash") return; const p = $("#dfp"); if (p) p.textContent = "⛽ Km nikal rahe hain… " + (i + 1) + "/" + users.length; R.push(await calcUser(users[i], mo)); }
+  for (let i = 0; i < users.length; i++) { if (tok !== S.dfTok || S.view !== "dash") return; const p = $("#dfp"); if (p) p.textContent = "⛽ Calculating km… " + (i + 1) + "/" + users.length; R.push(await calcUser(users[i], mo)); }
   if (tok !== S.dfTok || S.view !== "dash") return;
   S.fuelDash = { mo, R }; S.fuelR = R; S.fuelMo = mo;
   const tkm = R.reduce((a, r) => a + r.totalKm, 0), tfu = R.reduce((a, r) => a + r.totalKm * (+r.user.rate || 3), 0), act = R.filter(r => r.totalKm > 0).length;
   const kpi = (n, t) => '<div style="flex:1;min-width:92px;background:#fff6e5;border-radius:10px;padding:10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#e65100">' + n + '</div><div class="mute" style="font-size:12px">' + t + '</div></div>';
   const rs = R.slice().sort((a, b) => b.totalKm - a.totalKm);
   if (!ADMIN) { const r = R[0], rate = +r.user.rate || 3, dm = Math.max(1, ...r.days.map(d => d.km));
-    o.innerHTML = '<div class="card"><h2>⛽ Mera Fuel — ' + esc(monLabel(mo)) + '</h2><div style="display:flex;gap:8px;flex-wrap:wrap">' + kpi(r.totalKm + " km", "Total km") + kpi("₹" + Math.round(r.totalKm * rate).toLocaleString("en-IN"), "Fuel amount (₹" + rate + "/km)") + kpi(r.days.length, "Din") + kpi(r.days.length ? Math.round(r.totalKm / r.days.length) + " km" : "—", "Roz ka average") + '</div>' + (r.err ? '<div class="mute" style="color:#c62828;margin-top:6px">⚠ ' + esc(r.err) + ' — admin se base geo tag set karwayein</div>' : "") +
+    o.innerHTML = '<div class="card"><h2>⛽ My Fuel — ' + esc(monLabel(mo)) + '</h2><div style="display:flex;gap:8px;flex-wrap:wrap">' + kpi(r.totalKm + " km", "Total km") + kpi("₹" + Math.round(r.totalKm * rate).toLocaleString("en-IN"), "Fuel amount (₹" + rate + "/km)") + kpi(r.days.length, "Days") + kpi(r.days.length ? Math.round(r.totalKm / r.days.length) + " km" : "—", "Daily average") + '</div>' + (r.err ? '<div class="mute" style="color:#c62828;margin-top:6px">⚠ ' + esc(r.err) + ' — ask admin to set your base geo tag</div>' : "") +
       '<div style="margin-top:8px">' + barRows(r.days.map(d => [fmtD(d.date), d.km]), "#e65100", x => x + " km") + '</div><a class="btn g2 big" href="#fuel" style="display:block;text-align:center;margin-top:10px;text-decoration:none">Route detail + Excel → ⛽ Fuel</a></div>'; return; }
-  o.innerHTML = '<div class="card"><h2>⛽ Fuel — ' + esc(monLabel(mo)) + '</h2><div style="display:flex;gap:8px;flex-wrap:wrap">' + kpi(tkm + " km", "Total km") + kpi("₹" + Math.round(tfu).toLocaleString("en-IN"), "Total fuel") + kpi(act + "/" + R.length, "Employees chale") + kpi(R.reduce((a, r) => a + r.days.length, 0), "Employee-din") + '</div>' +
+  o.innerHTML = '<div class="card"><h2>⛽ Fuel — ' + esc(monLabel(mo)) + '</h2><div style="display:flex;gap:8px;flex-wrap:wrap">' + kpi(tkm + " km", "Total km") + kpi("₹" + Math.round(tfu).toLocaleString("en-IN"), "Total fuel") + kpi(act + "/" + R.length, "Employees active") + kpi(R.reduce((a, r) => a + r.days.length, 0), "Employee-days") + '</div>' +
     '<div style="margin-top:8px">' + barRows(rs.map(r => [r.user.name + (r.err ? " ⚠" : ""), r.totalKm]), "#e65100", x => x + " km") + '</div>' +
     '<div class="mute" style="margin-top:6px">' + rs.map(r => esc(r.user.name) + ": ₹" + Math.round(r.totalKm * (+r.user.rate || 3))).join(" · ") + '</div>' +
-    '<a class="btn g2 big" href="#fuel" style="display:block;text-align:center;margin-top:10px;text-decoration:none">Din-wise detail + Excel → ⛽ Fuel</a></div>';
+    '<a class="btn g2 big" href="#fuel" style="display:block;text-align:center;margin-top:10px;text-decoration:none">Day-wise detail + Excel → ⛽ Fuel</a></div>';
 }
 
 /* ======= settings ======= */
 function vSet() {
   const c = cfg();
-  if (!ADMIN && sess()) { setTimeout(() => { $("#lo").onclick = () => { if (confirm("Logout karein?")) { LS.set("sess", null); render(); } }; }); const u = sess(); return '<div class="card"><h2>Mera account</h2><div><b>' + esc(u.name) + '</b> <span class="mute">(' + esc(u.uid) + ')</span></div><div class="mute">Base: ' + esc(u.baseName || "—") + '</div><button class="btn gh big" id="lo" style="margin-top:10px">Logout</button></div><div class="card mute">Phone mein abhi ' + S.list.length + ' visit, ' + S.list.filter(v => !v.server && !v.synced).length + ' pending. Location ke liye Chrome → ⋮ → Settings → Site settings → Location → Allow.</div>'; }
-  setTimeout(() => { $("#ss").onclick = async () => { LS.set("srv", $("#su").value.trim()); LS.set("key", $("#sk").value.trim()); LS.set("by", $("#sb").value.trim()); if ($("#sak")) LS.set("akey", $("#sak").value.trim()); toast("Saved — test kar rahe hain…"); try { const r = await fetch($("#su").value.trim() + "?key=" + encodeURIComponent($("#sk").value.trim())); const j = await r.json(); toast(j.ok ? "Server OK ✓" : "Server: " + j.error, 5000); if (j.ok) syncPending(); } catch (e) { toast("Server se connect nahi hua — URL check karein", 5000); } }; });
+  if (!ADMIN && sess()) { setTimeout(() => { $("#lo").onclick = () => { if (confirm("Log out?")) { LS.set("sess", null); render(); } }; }); const u = sess(); return '<div class="card"><h2>My account</h2><div><b>' + esc(u.name) + '</b> <span class="mute">(' + esc(u.uid) + ')</span></div><div class="mute">Base: ' + esc(u.baseName || "—") + '</div><button class="btn gh big" id="lo" style="margin-top:10px">Logout</button></div><div class="card mute">On this phone: ' + S.list.length + ' visit(s), ' + S.list.filter(v => !v.server && !v.synced).length + ' pending. For location: Chrome → ⋮ → Settings → Site settings → Location → Allow.</div>'; }
+  setTimeout(() => { $("#ss").onclick = async () => { LS.set("srv", $("#su").value.trim()); LS.set("key", $("#sk").value.trim()); LS.set("by", $("#sb").value.trim()); if ($("#sak")) LS.set("akey", $("#sak").value.trim()); toast("Saved — testing…"); try { const r = await fetch($("#su").value.trim() + "?key=" + encodeURIComponent($("#sk").value.trim())); const j = await r.json(); toast(j.ok ? "Server OK ✓" : "Server: " + j.error, 5000); if (j.ok) syncPending(); } catch (e) { toast("Could not connect to server — check URL", 5000); } }; });
   if (ADMIN) setTimeout(bindBulk);
-  return (ADMIN ? bulkCard() : "") + '<div class="card"><h2>Settings (is phone ke liye)</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Server URL (Apps Script /exec)</label><input id="su" value="' + esc(c.url) + '" placeholder="https://script.google.com/macros/s/…/exec"></div><div class="f"><label>Team key</label><input id="sk" value="' + esc(c.key) + '"></div><div class="f"><label>Mera naam (Visit done by)</label><input id="sb" value="' + esc(c.by) + '"></div>' + (ADMIN ? '<div class="f"><label>Admin key (sabki visit edit karne ke liye)</label><input id="sak" value="' + esc(LS.get("akey", "")) + '"></div>' : '') + '<button class="btn g2 big" id="ss">Save &amp; test</button></div></div>' +
-    '<div class="card mute">Phone mein abhi ' + S.list.length + ' visit, ' + S.list.filter(v => !v.server && !v.synced).length + ' pending. Location ke liye Chrome → ⋮ → Settings → Site settings → Location → Allow.</div>';
+  return (ADMIN ? bulkCard() : "") + '<div class="card"><h2>Settings (for this phone)</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Server URL (Apps Script /exec)</label><input id="su" value="' + esc(c.url) + '" placeholder="https://script.google.com/macros/s/…/exec"></div><div class="f"><label>Team key</label><input id="sk" value="' + esc(c.key) + '"></div><div class="f"><label>My name (Visit done by)</label><input id="sb" value="' + esc(c.by) + '"></div>' + (ADMIN ? '<div class="f"><label>Admin key (to edit all visits)</label><input id="sak" value="' + esc(LS.get("akey", "")) + '"></div>' : '') + '<button class="btn g2 big" id="ss">Save &amp; test</button></div></div>' +
+    '<div class="card mute">On this phone: ' + S.list.length + ' visit(s), ' + S.list.filter(v => !v.server && !v.synced).length + ' pending. For location: Chrome → ⋮ → Settings → Site settings → Location → Allow.</div>';
 }
 
 /* ======= bulk upload (Excel / CSV) ======= */
 const XLSX_SRC = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
 const BULK_COLS = [["applicant", "Applicant name", "Ramesh Patidar"], ["mobile", "Mobile", "9876543210"], ["latitude", "Latitude", "24.0734"], ["longitude", "Longitude", "75.0693"],
-  ["map", "Google Map link (lat/long ki jagah)", ""], ["visitDate", "Visit date", "2026-12-01"], ["village", "Village", "Rinda"], ["teh", "Tehsil", "Mandsaur"], ["dist", "District", "Mandsaur"],
+  ["map", "Google Map link (instead of lat/long)", ""], ["visitDate", "Visit date", "2026-12-01"], ["village", "Village", "Rinda"], ["teh", "Tehsil", "Mandsaur"], ["dist", "District", "Mandsaur"],
   ["bank", "Bank / Client", "InCred / Cred"], ["visitType", "Visit type", "Fresh"], ["visitBy", "Visit by", "Sandeep Patidar"], ["remarks", "Remarks", ""]];
 const ALIAS = { applicant: ["applicant", "applicantname", "name", "customername", "customer"], mobile: ["mobile", "mobileno", "mob", "phone", "contact", "contactno"],
   latitude: ["latitude", "lat"], longitude: ["longitude", "long", "lng", "lon"], map: ["googlemaplink", "googlemap", "maplink", "map", "location", "geotag", "geo", "latlong"],
@@ -696,17 +696,17 @@ const ALIAS = { applicant: ["applicant", "applicantname", "name", "customername"
   bank: ["bankclient", "bank", "client", "finance"], visitType: ["visittype", "type"], visitBy: ["visitby", "visitdoneby", "engineer", "visitor"], remarks: ["remarks", "remark"] };
 const keyOf = h => { const n = String(h || "").toLowerCase().replace(/[^a-z]/g, ""); for (const k in ALIAS) if (ALIAS[k].includes(n)) return k; return null; };
 function bulkCard() {
-  return '<div class="card"><h2>⬆ Bulk upload (Excel / CSV)</h2><div class="mute" style="margin-bottom:8px">Purane cases ek saath map aur server par daalein. Zaroori: <b>Applicant name, Mobile</b> aur <b>Latitude + Longitude</b> (ya Google Map link). Same case same location par dobara nahi judega.</div>' +
+  return '<div class="card"><h2>⬆ Bulk upload (Excel / CSV)</h2><div class="mute" style="margin-bottom:8px">Add old cases to the map and server in one go. Required: <b>Applicant name, Mobile</b> and <b>Latitude + Longitude</b> (or a Google Map link). The same case at the same location will not be added twice.</div>' +
     '<div class="row"><button class="btn gh" id="bTpl">⬇ Template Excel</button><label class="btn o" style="display:inline-flex;align-items:center">📂 File chunein<input type="file" id="bFile" accept=".xlsx,.xls,.csv" hidden></label></div><div id="bOut" style="margin-top:10px"></div></div>';
 }
 function bindBulk() {
   const t = $("#bTpl"), f = $("#bFile"); if (!t) return;
-  t.onclick = async () => { try { await loadScript(XLSX_SRC); const ws = XLSX.utils.aoa_to_sheet([BULK_COLS.map(c => c[1]), BULK_COLS.map(c => c[2])]); ws["!cols"] = BULK_COLS.map(() => ({ wch: 18 })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Visits"); XLSX.writeFile(wb, "Nandani Bulk Upload Template.xlsx"); } catch (e) { toast("Template nahi bana — internet check karein"); } };
+  t.onclick = async () => { try { await loadScript(XLSX_SRC); const ws = XLSX.utils.aoa_to_sheet([BULK_COLS.map(c => c[1]), BULK_COLS.map(c => c[2])]); ws["!cols"] = BULK_COLS.map(() => ({ wch: 18 })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Visits"); XLSX.writeFile(wb, "Nandani Bulk Upload Template.xlsx"); } catch (e) { toast("Could not create template — check internet"); } };
   f.onchange = async () => { const file = f.files[0]; f.value = ""; if (file) bulkRead(file); };
 }
 const xDate = v => { if (v instanceof Date && !isNaN(v)) return new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); const s = String(v || "").trim(); let m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0"); m = s.match(/^\d{4}-\d{2}-\d{2}/); return m ? m[0] : today(); };
 async function bulkRead(file) {
-  const out = $("#bOut"); out.innerHTML = '<div class="mute">File padh rahe hain…</div>';
+  const out = $("#bOut"); out.innerHTML = '<div class="mute">Reading file…</div>';
   try {
     await loadScript(XLSX_SRC);
     const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true }); const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "", raw: true });
@@ -717,8 +717,8 @@ async function bulkRead(file) {
       const mob = String(o.mobile || "").replace(/\D/g, "").slice(-10);
       const lat = parseFloat(o.latitude), lng = parseFloat(o.longitude);
       let geo = !isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat: +lat.toFixed(6), lng: +lng.toFixed(6), acc: null, t: Date.now(), manual: true } : parseGeo(o.map);
-      const why = [!String(o.applicant || "").trim() && "naam", mob.length !== 10 && "mobile", !geo && "location"].filter(Boolean);
-      if (why.length) { bad.push("Row " + (i + 2) + ": " + why.join(", ") + " missing/galat"); return; }
+      const why = [!String(o.applicant || "").trim() && "name", mob.length !== 10 && "mobile", !geo && "location"].filter(Boolean);
+      if (why.length) { bad.push("Row " + (i + 2) + ": " + why.join(", ") + " missing/invalid"); return; }
       const v = { applicant: String(o.applicant).trim(), mobile: mob, geo, visitDate: xDate(o.visitDate), village: String(o.village || "").trim(), teh: String(o.teh || "").trim(), dist: String(o.dist || "").trim(),
         bank: String(o.bank || "").trim(), visitType: String(o.visitType || "").trim() || "Fresh", visitBy: String(o.visitBy || "").trim() || cfg().by || "Bulk upload", remarks: String(o.remarks || "").trim(), imported: true };
       good.push(v);
@@ -726,17 +726,17 @@ async function bulkRead(file) {
     S.bulk = good;
     out.innerHTML = '<div><b class="ok">' + good.length + ' sahi rows</b>' + (bad.length ? ' · <b class="bad">' + bad.length + ' chhodi jayengi</b>' : '') + '</div>' +
       (bad.length ? '<div class="mute" style="max-height:120px;overflow:auto;margin-top:4px">' + bad.slice(0, 50).map(esc).join("<br>") + '</div>' : '') +
-      (good.length ? '<div class="mute" style="margin-top:6px">Pehli rows: ' + good.slice(0, 3).map(v => esc(v.applicant + " (" + v.geo.lat + ", " + v.geo.lng + ")")).join(" · ") + '</div><button class="btn g2 big" id="bGo" style="margin-top:10px">⬆ ' + good.length + ' case server par upload karein</button>' : '');
+      (good.length ? '<div class="mute" style="margin-top:6px">Pehli rows: ' + good.slice(0, 3).map(v => esc(v.applicant + " (" + v.geo.lat + ", " + v.geo.lng + ")")).join(" · ") + '</div><button class="btn g2 big" id="bGo" style="margin-top:10px">⬆ ' + good.length + ' case(s) — upload to server</button>' : '');
     const g = $("#bGo"); if (g) g.onclick = bulkUpload;
-  } catch (e) { out.innerHTML = '<div class="bad">File nahi padh paye: ' + esc(e.message || e) + '</div>'; }
+  } catch (e) { out.innerHTML = '<div class="bad">Could not read file: ' + esc(e.message || e) + '</div>'; }
 }
 async function bulkUpload() {
   const list = S.bulk || [], out = $("#bOut"), btn = $("#bGo"); if (!list.length) return;
-  if (!cfg().url) { toast("Server URL set nahi hai"); return; }
+  if (!cfg().url) { toast("Server URL is not set"); return; }
   btn.disabled = true; let ok = 0, dup = 0, fail = 0;
   for (let i = 0; i < list.length; i++) {
     const v = { ...list[i], id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), createdAt: Date.now() };
-    btn.textContent = "Upload ho raha hai… " + (i + 1) + " / " + list.length;
+    btn.textContent = "Uploading… " + (i + 1) + " / " + list.length;
     if (dupOf(v)) { dup++; continue; }
     S.list.unshift(v);
     try {
@@ -748,7 +748,7 @@ async function bulkUpload() {
     } catch (e) { fail++; S.list = S.list.filter(y => y.id !== v.id); }
   }
   LS.set("visits", S.list.slice(0, 2000)); S.bulk = [];
-  out.innerHTML = '<div class="ok"><b>✓ ' + ok + ' upload hue</b></div>' + (dup ? '<div class="mute">' + dup + ' pehle se the (same case, same location) — chhod diye</div>' : '') + (fail ? '<div class="bad">' + fail + ' fail hue — internet check karke wahi file dobara daalein (jo ho gaye woh dobara nahi judenge)</div>' : '') + '<a class="btn" href="#map" style="display:inline-block;margin-top:8px;text-decoration:none">🗺 Map par dekhein</a>';
+  out.innerHTML = '<div class="ok"><b>✓ ' + ok + ' uploaded</b></div>' + (dup ? '<div class="mute">' + dup + ' already existed (same case, same location) — skipped</div>' : '') + (fail ? '<div class="bad">' + fail + ' failed — check internet and upload the same file again (the ones already done will not be added again)</div>' : '') + '<a class="btn" href="#map" style="display:inline-block;margin-top:8px;text-decoration:none">🗺 View on map</a>';
   fetchAll();
 }
 
