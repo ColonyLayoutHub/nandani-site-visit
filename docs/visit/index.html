@@ -217,13 +217,15 @@ function inp(k, l, t, req, dep) {
   else if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value="">— Select —</option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
   else if (t === "area") x = '<textarea data-k="' + k + '"' + ph(k) + '>' + esc(v) + '</textarea>';
   else x = '<input data-k="' + k + '" type="' + (t === "tel" ? "tel" : "text") + '"' + (t === "tel" ? ' inputmode="numeric" maxlength="10"' : '') + ph(k) + ' value="' + esc(v) + '">';
-  return '<div class="f' + (t === "area" ? " w" : "") + '"' + (dep ? ' data-dep="' + dep + '"' : '') + '><label>' + esc(l) + (req ? " <i>*</i>" : "") + '</label>' + x + '</div>';
+  const ex = (k === "remarks" || k === "landmark" ? '<div class="row aib" style="margin-top:6px;gap:6px">' + (k === "remarks" ? '<button type="button" class="btn gh" data-ai="remark" style="flex:1">✨ AI se remarks likho</button>' : '') + '<button type="button" class="btn gh" data-mic="' + k + '" data-lang="hi-IN">🎤 हिंदी</button><button type="button" class="btn gh" data-mic="' + k + '" data-lang="en-IN">🎤 English</button></div>' : '');
+  return '<div class="f' + (t === "area" ? " w" : "") + '"' + (dep ? ' data-dep="' + dep + '"' : '') + '><label>' + esc(l) + (req ? " <i>*</i>" : "") + '</label>' + x + ex + '</div>';
 }
 function vNew() {
   let h = (S.edit ? '<div class="card" style="border:2px solid #e8772e"><b>✏ Editing:</b> ' + esc(S.draft.applicant || "") + ' <span class="mute">(' + esc(S.edit.id) + ')</span><div class="mute">Make your changes and tap "Update visit" below. Cancel changes nothing.</div></div>' : '') + '<div class="card"><h2>Geo-tag</h2><div class="geo" id="geo"></div><div class="f" style="margin-top:10px"><label>Geo-tag (lat, long or Google Maps link) <i>*</i></label><input data-k="geoManual" id="mgeo" placeholder="e.g. 24.0734, 75.0693" value="' + esc(S.draft.geoManual || "") + '"><div id="mgeoMsg" class="mute"></div></div></div>';
   SECS.forEach(s => {
     h += '<div class="card"' + (s.t === "Type of property" ? ' data-sec="tp"' : '') + '><h2>' + esc(s.t) + '</h2>';
     if (s.f) h += '<div class="g">' + s.f.map(f => inp(f[0], f[1], f[2], f[3], f[4])).join("") + '</div>';
+    if (s.t === "Locality") h += '<div data-dep="propType:!Plot" style="margin-top:10px"><button type="button" class="btn gh" data-ai="bill" style="width:100%">📷 Bijli bill ki photo se Meter / Customer No. bharo (AI)</button><input type="file" id="aiBillF" accept="image/*" style="display:none"></div>';
     if (s.floors) { const fr = S.draft.flr || {}, ks = Object.keys(fr); h += '<div id="flWrap"><h2 style="margin-top:14px">Floor-wise details</h2><div id="floors">' + (ks.length ? ks : ["f0"]).map(k => floorRow(k, fr[k] || {})).join("") + '</div><button class="btn gh" id="addFloor" style="margin-top:8px">➕ Add floor</button></div>'; }
     if (s.risk) { const dr = S.draft.risk || {}, ks = Object.keys(dr).filter(k => dr[k] && dr[k].type != null); h += '<div id="risks">' + (ks.length ? ks : ["c0"]).map(k => riskRow(k, dr[k] || {})).join("") + '</div><button class="btn gh" id="addRisk" style="margin-top:8px">➕ Add risk</button>'; }
     h += '</div>';
@@ -258,6 +260,54 @@ function collect() {
 const depOk = (get, dep) => String(dep).split("&").every(one => { const [k, w] = one.split(":"); const val = get(k); if (w === undefined) return val === "Yes"; return w[0] === "!" ? val !== w.slice(1) : val === w; });
 function deps() { const isPlot = (($('[data-k="propType"]') || {}).value) === "Plot"; $$('[data-sec="tp"], #flWrap').forEach(el => { el.style.display = isPlot ? "none" : ""; }); $$("[data-dep]").forEach(el => { el.style.display = depOk(k => ($('[data-k="' + k + '"]') || {}).value, el.dataset.dep) ? "" : "none"; }); }
 function saveDraft() { if (S.view !== "new") return; S.draft = collect(); if (!S.edit) LS.set("draft", S.draft); }
+/* ======= AI helpers (Gemini via server) ======= */
+const aiPost = o => POSTJ({ action: "ai", uid: sess() ? sess().uid : "", token: sess() ? sess().token : "", akey: ADMIN ? LS.get("akey", "") : "", ...o });
+function imgB64(file, max) {
+  return new Promise((res, rej) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => { const r = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", .85).split(",")[1]); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("bad image")); }; im.src = u; });
+}
+function setF(k, v, mark) { const el = $('[data-k="' + k + '"]'); if (!el || v == null) return; el.value = v; if (mark) el.style.background = "#fff8c5"; }
+function formSummary() {
+  const d = collect(), get = k => d[k], L = [], skip = ["remarks", "applicant", "so", "mobile", "personMet", "personMobile", "relation", "bank", "visitType"];
+  SECS.forEach(s => (s.f || []).forEach(f => { const v = d[f[0]]; if (v && !skip.includes(f[0]) && (!f[4] || depOk(get, f[4]))) L.push(f[1].replace(/\s*\*$/, "") + ": " + v); }));
+  const fl = floorsOf(d); Object.keys(fl).forEach(k => L.push("Floor " + k + ": " + Object.entries(fl[k]).filter(e => e[1]).map(e => e[0] + " = " + e[1]).join(", ")));
+  Object.values(d.risk || {}).forEach(r => { if (r && r.type && r.type !== "No risk") L.push("Risk nearby: " + (r.type === "Other" ? r.name : r.type) + (r.note ? " (" + r.note + ")" : "")); });
+  return L.join("\n");
+}
+async function aiBusy(btn, fn) { if (btn.disabled) return; const t = btn.textContent; btn.disabled = true; btn.textContent = "⏳ Please wait…"; try { await fn(); } catch (e) { toast("AI: " + (e.message || e), 5000); } btn.disabled = false; btn.textContent = t; }
+let MIC = null;
+function micStart(btn) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { toast("This browser has no voice typing — use Chrome on Android", 5000); return; }
+  if (MIC) { const same = MIC.btn === btn; try { MIC.r.stop(); } catch (e) { } if (same) return; }
+  const el = $('[data-k="' + btn.dataset.mic + '"]'); if (!el) return;
+  const r = new SR(); r.lang = btn.dataset.lang; r.interimResults = true; r.continuous = true;
+  const base = el.value ? el.value.replace(/\s+$/, "") + " " : ""; let fin = "";
+  const t0 = btn.textContent; btn.textContent = "⏹ Sunn raha hoon… (stop)"; btn.style.background = "#fde2e2"; MIC = { r, btn };
+  r.onresult = e => { let it = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const tx = e.results[i][0].transcript; if (e.results[i].isFinal) fin += tx + " "; else it += tx; } el.value = (base + fin + it).trim(); };
+  r.onerror = e => { toast(e.error === "not-allowed" ? "Microphone permission blocked — allow it in Chrome site settings" : "Voice error: " + e.error, 5000); };
+  r.onend = () => { btn.textContent = t0; btn.style.background = ""; if (MIC && MIC.btn === btn) MIC = null; saveDraft(); };
+  try { r.start(); } catch (e) { toast("Could not start the microphone", 4000); }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-ai],[data-mic]"); if (!b) return;
+  if (b.dataset.mic) return micStart(b);
+  if (b.dataset.ai === "bill") return $("#aiBillF").click();
+  if (b.dataset.ai === "remark") aiBusy(b, async () => {
+    const sm = formSummary(); if (sm.split("\n").length < 3) { toast("Pehle kuch details bharo (road, floors, boundaries…) — phir AI remarks likhega", 5000); return; }
+    const ta = $('[data-k="remarks"]'); if (ta.value.trim() && !confirm("Purane remarks hata kar AI wale likhun?")) return;
+    const j = await aiPost({ task: "remark", data: sm }); if (!j.ok) { toast(j.error, 5000); return; }
+    ta.value = j.text; saveDraft(); toast("Remarks ready — ek baar padh kar edit kar lo", 4500);
+  });
+});
+document.addEventListener("change", async e => {
+  if (e.target.id !== "aiBillF" || !e.target.files[0]) return; const f = e.target.files[0]; e.target.value = ""; const b = $('[data-ai="bill"]');
+  aiBusy(b, async () => {
+    const img = await imgB64(f, 1400); const j = await aiPost({ task: "bill", img, mime: "image/jpeg" }); if (!j.ok) { toast(j.error, 5000); return; }
+    const x = j.bill; if (!x.meterNo && !x.customerNo) { toast("Bill saaf nahi padha gaya — photo seedhi aur paas se lo", 5000); return; }
+    if (x.meterNo) { setF("meter", "Yes"); setF("meterNo", x.meterNo, 1); }
+    if (x.customerNo) { setF("bill", "Yes"); setF("custNo", x.customerNo, 1); }
+    deps(); saveDraft(); toast("Bhar diya (peela) — bill se ek baar match kar lo", 5000);
+  });
+});
 function bindNew() {
   paintGeo();
   const app = $("#app");

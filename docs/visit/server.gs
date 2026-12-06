@@ -52,6 +52,7 @@ function doPost(e) {
     if (b.action === 'save') { var sv = b.visit || {}; if (b.akey !== ADMIN_KEY) sv.visitDate = clampDate_(sv.visitDate); return out_(save_(sv)); }
     if (b.action === 'update') return out_(update_(b.visit || {}, b.by, b.akey));
     if (b.action === 'delete') return out_(delete_(b.id, b.akey));
+    if (b.action === 'ai') return out_(ai_(b));
     if (b.action === 'renameBy') return out_(renameBy_(b.map || {}, b.akey));
     return out_({ ok: false, error: 'unknown action' });
   } catch (err) { return out_({ ok: false, error: String(err) }); }
@@ -298,4 +299,47 @@ function kmDel_(b) {
     }
     return { ok: true, deleted: del };
   } finally { lock.releaseLock(); }
+}
+
+
+/* ===== AI (Google Gemini, free tier) =====
+ * One-time: Project Settings (gear) → Script properties → Add: GEMINI_KEY = <key from https://aistudio.google.com/apikey>
+ * The key stays here on the server; the app never sees it. Optional property GEMINI_MODEL overrides the model. */
+var AI_DAILY_CAP = 400;
+function ai_(b) {
+  if (!auth_(b)) return { ok: false, authfail: true, error: 'Please log in again' };
+  var ps = PropertiesService.getScriptProperties(), key = ps.getProperty('GEMINI_KEY');
+  if (!key) return { ok: false, error: 'AI is not set up yet (admin: add GEMINI_KEY in Script properties)' };
+  var cache = CacheService.getScriptCache(), ck = 'AI_' + istDate_(0), n = +(cache.get(ck) || 0);
+  if (n >= AI_DAILY_CAP) return { ok: false, error: 'Daily AI limit reached — try tomorrow' };
+  cache.put(ck, String(n + 1), 86400);
+  var parts, cfgGen = {};
+  if (b.task === 'bill') {
+    if (!b.img || String(b.img).length > 4000000) return { ok: false, error: 'Photo missing or too large' };
+    parts = [{ text: 'This is a photo of an Indian (Madhya Pradesh) electricity bill. Read it and return JSON with exactly these keys: ' +
+      '"customerNo" (the main consumer number: Service Connection No / SC No / Consumer No / K No / IVRS No — pick the one printed as the primary consumer number), ' +
+      '"meterNo" (the meter number), "name" (consumer name). Use an empty string for anything not clearly visible. Never guess. Return only JSON.' },
+      { inline_data: { mime_type: b.mime || 'image/jpeg', data: b.img } }];
+    cfgGen = { responseMimeType: 'application/json', temperature: 0 };
+  } else if (b.task === 'remark') {
+    var d = String(b.data || '').slice(0, 5000); if (!d) return { ok: false, error: 'No details to write remarks from' };
+    parts = [{ text: 'You help a property valuation field engineer in India write the "Remarks of visitor" for a site visit report. ' +
+      'Use ONLY the facts below; never invent or assume anything that is not listed. Write 5 to 6 short numbered points in simple formal English, one line each ' +
+      '(property type and construction/floors, road and locality, boundaries, risks if any, general observation). Skip a point if there are no facts for it. ' +
+      'No heading, no markdown, no bold. Plain text, each point like "1. ...".\n\nFACTS:\n' + d }];
+    cfgGen = { temperature: 0.3 };
+  } else return { ok: false, error: 'unknown AI task' };
+  var model = ps.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash';
+  try {
+    var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, muteHttpExceptions: true,
+      payload: JSON.stringify({ contents: [{ parts: parts }], generationConfig: cfgGen }) });
+    var code = r.getResponseCode(), j = JSON.parse(r.getContentText());
+    if (code === 429) return { ok: false, error: 'AI is busy (free limit) — try again in a minute' };
+    if (code !== 200) return { ok: false, error: 'AI error ' + code + ': ' + String((j.error && j.error.message) || '').slice(0, 150) };
+    var t = (((j.candidates || [])[0] || {}).content || {}).parts; t = t && t.map(function (x) { return x.text || ''; }).join('');
+    if (!t) return { ok: false, error: 'AI returned nothing — try again' };
+    if (b.task === 'bill') { var o = {}; try { o = JSON.parse(t); } catch (e) { return { ok: false, error: 'Could not read the bill clearly' }; } return { ok: true, bill: { customerNo: String(o.customerNo || '').trim(), meterNo: String(o.meterNo || '').trim(), name: String(o.name || '').trim() } }; }
+    return { ok: true, text: t.replace(/\*\*/g, '').trim() };
+  } catch (err) { return { ok: false, error: 'AI call failed: ' + String(err).slice(0, 120) }; }
 }
