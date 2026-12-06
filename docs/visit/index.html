@@ -107,7 +107,7 @@ const OPT = {
 const SECS = [
   { t: "Applicant", f: [["applicant", "Applicant name", "", 1], ["so", "S/o / W/o"], ["mobile", "Mobile no.", "tel", 1], ["bank", "Bank / Client", BANKS, 1], ["visitType", "Visit type", OPT.visitType, 1]] },
   { t: "Person met", f: [["personMet", "Person met at site"], ["relation", "Relation", OPT.relation], ["personMobile", "Contact no.", "tel"]] },
-  { t: "Address at site", f: [["hn", "HN / Plot no."], ["wn", "Ward no."], ["gali", "Gali / Mohalla"], ["village", "Village / Colony"], ["teh", "Teh / Post"], ["dist", "District"], ["landmark", "Landmark"]] },
+  { t: "Address at site", f: [["hn", "HN / Plot no."], ["wn", "Ward no."], ["gali", "Gali / Mohalla"], ["village", "Village / Colony"], ["teh", "Teh / Post"], ["dist", "District"], ["landmark", "Landmark"], ["pin", "Pin code", "pin"]] },
   { t: "Type of property", f: [["structure", "Structure type", OPT.structure], ["use", "Use (Resi/Com/Mix/Ind)", OPT.use], ["locClass", "Mid / Low / High", OPT.locClass], ["locType", "Locality Resi / Comm", OPT.locType], ["occupied", "Occupied by", OPT.occ], ["occName", "Occupied person name"], ["tenure", "Tenure"], ["age", "Age of property (yrs)", "num"], ["floors", "No. of floors", OPT.floors], ["onFloor", "Located on floor"], ["slab", "Slab type", OPT.slab], ["toiletKitchen", "Toilet & kitchen avail.", OPT.yn], ["proposedWork", "Proposed work if any"], ["workStage", "Work stage"], ["exteriors", "Exteriors of property"]] },
   { t: "Four boundaries as per site", f: [["bE", "East"], ["bW", "West"], ["bN", "North"], ["bS", "South"]] },
   { t: "Plot", f: [["plotL", "Length (ft)", "num"], ["plotW", "Width (ft)", "num"], ["plotArea", "Plot area (sqft) — auto / manual", "num"]], floors: true },
@@ -188,6 +188,7 @@ async function reverse(g) {   // fill village / tehsil / district from location 
     const fill = (k, v) => { const el = $('[data-k="' + k + '"]'); if (el && !el.value && v) { el.value = v; el.style.background = "#fffbe6"; } };
     fill("village", a.village || a.suburb || a.neighbourhood || a.hamlet || a.town || a.city);
     fill("teh", a.county || a.subdistrict || a.town || a.city_district);
+    fill("pin", String(a.postcode || "").replace(/\D/g, "").slice(0, 6));
     fill("dist", (a.state_district || "").replace(/ District$/, ""));
     saveDraft();
   } catch (e) { }
@@ -195,7 +196,7 @@ async function reverse(g) {   // fill village / tehsil / district from location 
 
 /* ======= new visit form ======= */
 const EX = { applicant: "Ramesh Patidar", so: "S/o Mohanlal Patidar", mobile: "9876543210", personMet: "Ramesh Patidar", personMobile: "9876543210",
-  hn: "12", wn: "5", gali: "Lane near Ram Mandir", village: "Rinda", teh: "Mandsaur", dist: "Mandsaur", landmark: "Near Gram Panchayat",
+  hn: "12", wn: "5", gali: "Lane near Ram Mandir", village: "Rinda", teh: "Mandsaur", dist: "Mandsaur", landmark: "Near Gram Panchayat", pin: "458001",
   tenure: "Since 2015", age: "8", onFloor: "GF", proposedWork: "FF construction", workStage: "Slab casted", exteriors: "Plaster + paint",
   bE: "Road", bW: "House of Mohanlal", bN: "Open plot", bS: "House of Suresh", plotL: "30", plotW: "50", plotArea: "1500",
   roadWidth: "20", meterNo: "MPWZ1234567", custNo: "N1234567890", remarks: "G+1 RCC makan, 20 ft CC road, boundaries match", landRate: "1200", unitValue: "1500000",
@@ -207,7 +208,7 @@ function inp(k, l, t, req, dep) {
   if (k === "bank") x = '<input data-k="bank" list="bankList" placeholder="e.g. InCred / Cred (list or type)" value="' + esc(v) + '"><datalist id="bankList">' + BANKS.filter(b => b !== "Other").map(b => '<option value="' + esc(b) + '">').join("") + '</datalist>';
   else if (Array.isArray(t)) x = '<select data-k="' + k + '"><option value="">— Select —</option>' + t.map(o => '<option' + (o === v ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select>';
   else if (t === "area") x = '<textarea data-k="' + k + '"' + ph(k) + '>' + esc(v) + '</textarea>';
-  else x = '<input data-k="' + k + '" type="' + (t === "num" ? "number" : t === "tel" ? "tel" : "text") + '"' + (t === "num" ? ' inputmode="decimal" step="any"' : '') + (t === "tel" ? ' inputmode="numeric" maxlength="10"' : '') + ph(k) + ' value="' + esc(v) + '">';
+  else x = '<input data-k="' + k + '" type="' + (t === "num" ? "number" : t === "tel" || t === "pin" ? "tel" : "text") + '"' + (t === "num" ? ' inputmode="decimal" step="any"' : '') + (t === "tel" ? ' inputmode="numeric" maxlength="10"' : '') + (t === "pin" ? ' inputmode="numeric" maxlength="6"' : '') + ph(k) + ' value="' + esc(v) + '">';
   return '<div class="f' + (t === "area" ? " w" : "") + '"' + (dep ? ' data-dep="' + dep + '"' : '') + '><label>' + esc(l) + (req ? " <i>*</i>" : "") + '</label>' + x + '</div>';
 }
 function vNew() {
@@ -251,7 +252,7 @@ function saveDraft() { if (S.view !== "new") return; S.draft = collect(); if (!S
 function bindNew() {
   paintGeo();
   const app = $("#app");
-  app.oninput = e => { if (e.target.id === "mgeo") { const g = parseGeo(e.target.value); if (g) { const key = g.lat + "," + g.lng; if (S.rkey !== key) { S.rkey = key; clearTimeout(S.rt); S.rt = setTimeout(() => reverse(g), 900); } } $("#mgeoMsg").innerHTML = !e.target.value ? "" : g ? '<span class="ok">✓ ' + g.lat + ', ' + g.lng + ' — <a target="_blank" href="' + gmap(g) + '">view on map</a></span>' : '<span class="bad">Not understood — write like: 24.0734, 75.0693</span>'; } if (["plotL", "plotW"].includes(e.target.dataset.k)) { const a = lw(); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
+  app.oninput = e => { if (e.target.id === "mgeo") { const g = parseGeo(e.target.value); if (g) { const key = g.lat + "," + g.lng; if (S.rkey !== key) { S.rkey = key; clearTimeout(S.rt); S.rt = setTimeout(() => reverse(g), 900); } } $("#mgeoMsg").innerHTML = !e.target.value ? "" : g ? '<span class="ok">✓ ' + g.lat + ', ' + g.lng + ' — <a target="_blank" href="' + gmap(g) + '">view on map</a></span>' : '<span class="bad">Not understood — write like: 24.0734, 75.0693</span>'; } if (["plotL", "plotW"].includes(e.target.dataset.k)) { const a = lw(); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "pin") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6); if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
   app.onchange = e => { const k = e.target.dataset.k || ""; if (/^flr\..+\.floor$/.test(k) && e.target.value && $$('#floors select[data-k$=".floor"]').filter(x => x.value === e.target.value).length > 3) { toast(e.target.value + " can be selected at most 3 times", 4000); e.target.value = ""; } if (/^risk\..+\.type$/.test(k)) { const row = e.target.closest(".rk"), t = e.target.value; row.querySelector("[data-k$='.name']").style.display = t === "Other" ? "" : "none"; row.querySelector("[data-k$='.note']").style.display = t && t !== "No risk" ? "" : "none"; } deps(); saveDraft(); };
   app.onclick = e => { if (e.target.id === "addFloor") { $("#floors").insertAdjacentHTML("beforeend", floorRow("f" + Date.now().toString(36), {})); $("#floors").lastElementChild.querySelector("select").focus(); saveDraft(); } if (e.target.id === "addRisk") { $("#risks").insertAdjacentHTML("beforeend", riskRow("c" + Date.now().toString(36), {})); $("#risks").lastElementChild.querySelector("input").focus(); saveDraft(); } if (e.target.dataset.del != null) { (e.target.closest(".flb") || e.target.closest(".row")).remove(); saveDraft(); } };
   deps();
