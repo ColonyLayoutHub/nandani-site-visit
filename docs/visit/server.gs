@@ -42,6 +42,9 @@ function doPost(e) {
     if (b.key !== TEAM_KEY) return out_({ ok: false, error: 'Wrong team key' });
     if (b.action === 'login') return out_(login_(b.uid, b.pw));
     if (b.action === 'chpw') return out_(chpw_(b.uid, b.pw, b.npw));
+    if (b.action === 'kmList') return out_(kmList_(b));
+    if (b.action === 'kmSave') return out_(kmSave_(b));
+    if (b.action === 'kmDel') return out_(kmDel_(b));
     if (b.action === 'users') return out_(users_(b.akey));
     if (b.action === 'userSave') return out_(userSave_(b.user || {}, b.akey));
     if (b.action === 'userDel') return out_(userDel_(b.uid, b.akey));
@@ -238,5 +241,61 @@ function chpw_(uid, oldpw, newpw) {
     var salt = Utilities.getUuid(), hash = hash_(salt, String(newpw));
     usersSheet_().getRange(u.row, 3, 1, 2).setValues([[salt, hash]]);
     return { ok: true, token: tok_(u.v[0], hash) };
+  } finally { lock.releaseLock(); }
+}
+
+/* ===== frozen day-wise km (sheet "KM"): a completed day is calculated once and then never changes ===== */
+var KMHEAD = ['Key', 'ID', 'Name', 'Date', 'Rows (JSON)', 'Total km', 'Saved at'];
+function kmSheet_() {
+  var ss = sheet_().getParent(), sh = ss.getSheetByName('KM');
+  if (!sh) { sh = ss.insertSheet('KM'); sh.appendRow(KMHEAD); sh.setFrozenRows(1); sh.getRange(1, 1, 1, KMHEAD.length).setFontWeight('bold').setBackground('#1b2a4a').setFontColor('#ffffff'); }
+  return sh;
+}
+function ymd_(x) { return x instanceof Date ? Utilities.formatDate(x, 'Asia/Kolkata', 'yyyy-MM-dd') : String(x).slice(0, 10); }
+function isAdmin_(b) { return !!b.akey && b.akey === ADMIN_KEY; }
+function kmList_(b) {
+  if (!auth_(b)) return { ok: false, authfail: true, error: 'Please log in again' };
+  var sh = kmSheet_(), n = sh.getLastRow(), out = [], mo = String(b.mo || ''), me = String(b.uid || '').toLowerCase();
+  if (n > 1) {
+    var v = sh.getRange(2, 1, n - 1, KMHEAD.length).getValues();
+    for (var i = 0; i < v.length; i++) {
+      var d = ymd_(v[i][3]); if (d.indexOf(mo) !== 0) continue;
+      if (!isAdmin_(b) && String(v[i][1]).toLowerCase() !== me) continue;
+      var rows = []; try { rows = JSON.parse(v[i][4]); } catch (e) { }
+      out.push({ uid: String(v[i][1]), date: d, rows: rows, total: +v[i][5] });
+    }
+  }
+  return { ok: true, days: out };
+}
+function kmSave_(b) {
+  if (!auth_(b)) return { ok: false, authfail: true, error: 'Please log in again' };
+  var days = b.days || [], today = istDate_(0), me = String(b.uid || '').toLowerCase(), adm = isAdmin_(b);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = kmSheet_(), n = sh.getLastRow(), have = {};
+    if (n > 1) { var k = sh.getRange(2, 1, n - 1, 1).getValues(); for (var i = 0; i < k.length; i++) have[k[i][0]] = true; }
+    var add = [];
+    for (var j = 0; j < days.length; j++) {
+      var d = days[j], uid = String(d.uid || '').toLowerCase(), date = String(d.date || '');
+      if (!uid || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date >= today) continue;   // only completed days
+      if (!adm && uid !== me) continue;
+      var key = uid + '|' + date; if (have[key]) continue; have[key] = true;
+      add.push([key, d.uid, d.name || '', "'" + date, JSON.stringify(d.rows || []), +d.total || 0, new Date()]);
+    }
+    if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, KMHEAD.length).setValues(add);
+    return { ok: true, saved: add.length };
+  } finally { lock.releaseLock(); }
+}
+function kmDel_(b) {
+  if (!isAdmin_(b)) return { ok: false, error: 'Wrong Admin key' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = kmSheet_(), n = sh.getLastRow(), mo = String(b.mo || ''), uid = String(b.uid || '').toLowerCase(), del = 0;
+    if (n < 2 || !mo) return { ok: true, deleted: 0 };
+    var v = sh.getRange(2, 1, n - 1, KMHEAD.length).getValues();
+    for (var i = v.length - 1; i >= 0; i--) {
+      if (ymd_(v[i][3]).indexOf(mo) === 0 && (!uid || String(v[i][1]).toLowerCase() === uid)) { sh.deleteRow(i + 2); del++; }
+    }
+    return { ok: true, deleted: del };
   } finally { lock.releaseLock(); }
 }

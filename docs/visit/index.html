@@ -539,19 +539,30 @@ async function roadLegs(pts) {
   for (let i = 1; i < pts.length; i++) { const r = await legKm(pts[i - 1], pts[i]); res.push(r.km); if (r.approx) approx = true; }
   return { legs: res, approx };
 }
+const authBody = () => ({ akey: ADMIN ? LS.get("akey", "") : "", uid: sess() ? sess().uid : "", token: sess() ? sess().token : "" });
+async function kmStore(mo) {   // frozen (completed) days saved on the server
+  S.kmM = S.kmM || {};
+  if (!S.kmM[mo]) { S.kmM[mo] = {}; try { const j = await POSTJ({ action: "kmList", mo, ...authBody() }); if (j.ok) (j.days || []).forEach(d => { S.kmM[mo][String(d.uid).toLowerCase() + "|" + d.date] = d; }); else S.kmM[mo] = null; } catch (e) { S.kmM[mo] = null; } }
+  return S.kmM[mo] || {};
+}
 async function calcUser(u, mo) {
   const vs = S.list.filter(v => v.geo && v.geo.lat && String(v.visitDate || "").slice(0, 7) === mo && ((v.uid && String(v.uid).toLowerCase() === String(u.uid).toLowerCase()) || norm(v.visitBy) === norm(u.name)));
   const out = { user: u, days: [], totalKm: 0, visits: vs.length, approx: false };
   if (!vs.length) return out;
-  if (u.baseLat === "" || u.baseLat == null) { out.err = "No base location"; return out; }
-  const base = { lat: +u.baseLat, lng: +u.baseLng }, bn = u.baseName || "Base";
+  const store = await kmStore(mo), td = today(), hasBase = !(u.baseLat === "" || u.baseLat == null);
+  const base = hasBase ? { lat: +u.baseLat, lng: +u.baseLng } : null, bn = u.baseName || "Base", fresh = [];
   const byDay = {}; vs.forEach(v => (byDay[v.visitDate] = byDay[v.visitDate] || []).push(v));
   for (const date of Object.keys(byDay).sort()) {
+    const sk = String(u.uid).toLowerCase() + "|" + date, st = date < td ? store[sk] : null;
+    if (st && st.rows && st.rows.length) { out.days.push({ date, rows: st.rows, km: r1(+st.total || 0), frozen: true }); out.totalKm = r1(out.totalKm + r1(+st.total || 0)); continue; }
+    if (!hasBase) { out.err = "No base location"; continue; }
     const dv = byDay[date].sort((a, b) => (a.createdAt || a.savedAt || 0) - (b.createdAt || b.savedAt || 0));
     const r = await roadLegs([base, ...dv.map(v => v.geo), base]); if (r.approx) out.approx = true;
     const rows = r.legs.map((km, i) => ({ from: i === 0 ? bn : placeOf(dv[i - 1]), to: i < dv.length ? placeOf(dv[i]) : bn, km, app: i < dv.length ? dv[i].applicant : "", company: i < dv.length ? (dv[i].bank || "") : "" }));
-    const dk = r1(rows.reduce((a, x) => a + x.km, 0)); out.days.push({ date, rows, km: dk }); out.totalKm = r1(out.totalKm + dk);
+    const dk = r1(rows.reduce((a, x) => a + x.km, 0)); out.days.push({ date, rows, km: dk, frozen: false }); out.totalKm = r1(out.totalKm + dk);
+    if (date < td && !r.approx) fresh.push({ uid: u.uid, name: u.name, date, rows, total: dk });   // day is complete: freeze it
   }
+  if (fresh.length) { try { const j = await POSTJ({ action: "kmSave", days: fresh, ...authBody() }); if (j.ok) fresh.forEach(d => { (S.kmM[mo] = S.kmM[mo] || {})[String(d.uid).toLowerCase() + "|" + d.date] = d; }); } catch (e) { } }
   return out;
 }
 function vFuel() {
@@ -575,18 +586,19 @@ function drawFuel(uid) {
   if (ADMIN) {
     h += '<div class="card"><h2>All employees — ' + esc(monLabel(mo)) + '</h2>' +
       R.map(r => '<div class="item" data-f="' + esc(r.user.uid) + '"><div class="sp"><div class="t">' + esc(r.user.name) + '</div><div style="background:#e8edf6;border-radius:4px;height:8px;margin:5px 0"><div style="background:#1b2a4a;height:8px;border-radius:4px;width:' + Math.round(r.totalKm / mx * 100) + '%"></div></div><div class="mute">' + r.visits + ' visit · ' + r.days.length + ' days · ' + r.totalKm + ' km · ₹' + Math.round(r.totalKm * (+r.user.rate || 3)) + (r.err ? ' · ⚠ ' + esc(r.err) : "") + (r.approx ? " · ~approx" : "") + '</div></div></div>').join("") +
-      '<div style="margin-top:10px;font-weight:700">Total: ' + tkm + ' km · ₹' + Math.round(tfu) + '</div><button class="btn g2 big" id="xall" style="margin-top:10px">⬇ Excel (all employees, separate sheets + dashboard)</button></div>';
+      '<div style="margin-top:10px;font-weight:700">Total: ' + tkm + ' km · ₹' + Math.round(tfu) + '</div><button class="btn g2 big" id="xall" style="margin-top:10px">⬇ Excel (all employees, separate sheets + dashboard)</button><button class="btn gh big" id="xre" style="margin-top:8px">↻ Recalculate this month (reset saved km)</button><div class="mute" style="margin-top:4px">Completed days are calculated once, saved, and then never change. Use Recalculate only if a geo tag or base location was corrected.</div></div>';
   }
   const sel = uid ? R.find(r => r.user.uid === uid) : null;
   if (sel) {
     const rate = +sel.user.rate || 3;
     h += '<div class="card"><h2>' + esc(sel.user.name) + ' — ' + esc(monLabel(mo)) + '</h2><div class="mute">' + sel.visits + ' visit · ' + sel.days.length + ' days · <b>' + sel.totalKm + ' km</b> × ₹' + rate + ' = <b>₹' + Math.round(sel.totalKm * rate) + '</b>' + (sel.approx ? " (some km estimated — route not found)" : "") + '</div>' + (sel.err ? '<div class="mute" style="color:#c62828">⚠ ' + esc(sel.err) + ' (Admin → Staff: set the base geo tag)</div>' : "") +
-      sel.days.map(d => '<div style="margin-top:10px;font-weight:700">' + esc(fmtD(d.date)) + ' <span class="mute">· ' + d.km + ' km</span></div>' + d.rows.map(x => '<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px"><div style="flex:1">' + esc(x.from) + ' → ' + esc(x.to) + (x.app ? '<div class="mute">' + esc(x.app) + '</div>' : "") + '</div><div><b>' + x.km + '</b> km</div></div>').join("")).join("") +
+      sel.days.map(d => '<div style="margin-top:10px;font-weight:700">' + esc(fmtD(d.date)) + ' <span class="mute">· ' + d.km + ' km' + (d.frozen ? ' · 🔒 saved' : '') + '</span></div>' + d.rows.map(x => '<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px"><div style="flex:1">' + esc(x.from) + ' → ' + esc(x.to) + (x.app ? '<div class="mute">' + esc(x.app) + '</div>' : "") + '</div><div><b>' + x.km + '</b> km</div></div>').join("")).join("") +
       '<button class="btn g2 big" id="x1" style="margin-top:12px">⬇ Excel (' + esc(sel.user.name) + ')</button></div>';
   } else if (ADMIN) h += '<div class="mute" style="padding:6px">Tap an employee to see the day-wise route.</div>';
   out.innerHTML = h;
   $$("#fout [data-f]").forEach(el => el.onclick = () => { drawFuel(el.dataset.f); setTimeout(() => { const x = $("#x1"); if (x) x.scrollIntoView({ behavior: "smooth", block: "center" }); }, 50); });
   if ($("#xall")) $("#xall").onclick = () => fuelXlsx(R);
+  if ($("#xre")) $("#xre").onclick = async () => { if (!confirm("Delete the saved km of " + monLabel(mo) + " and calculate again?")) return; try { const j = await POSTJ({ action: "kmDel", mo, akey: LS.get("akey", "") }); if (!j.ok) { toast(j.error, 4500); return; } if (S.kmM) S.kmM[mo] = null; toast("Saved km reset (" + (j.deleted || 0) + " days)"); fuelRun(); } catch (e) { toast("Could not connect to server", 4000); } };
   if ($("#x1")) $("#x1").onclick = () => fuelXlsx([sel]);
 }
 async function fuelXlsx(list) {
