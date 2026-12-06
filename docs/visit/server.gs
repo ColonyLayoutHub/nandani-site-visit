@@ -329,7 +329,7 @@ function ai_(b) {
       'No heading, no markdown, no bold. Plain text, each point like "1. ...".\n\nFACTS:\n' + d }];
     cfgGen = { temperature: 0.3 };
   } else return { ok: false, error: 'unknown AI task' };
-  var model = ps.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash';
+  var model = ps.getProperty('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
   try {
     var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
       method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, muteHttpExceptions: true,
