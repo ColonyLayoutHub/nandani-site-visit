@@ -220,9 +220,9 @@ function inp(k, l, t, req, dep) {
 function vNew() {
   let h = (S.edit ? '<div class="card" style="border:2px solid #e8772e"><b>✏ Editing:</b> ' + esc(S.draft.applicant || "") + ' <span class="mute">(' + esc(S.edit.id) + ')</span><div class="mute">Make your changes and tap "Update visit" below. Cancel changes nothing.</div></div>' : '') + '<div class="card"><h2>Geo-tag</h2><div class="geo" id="geo"></div><div class="f" style="margin-top:10px"><label>Geo-tag (lat, long or Google Maps link) <i>*</i></label><input data-k="geoManual" id="mgeo" placeholder="e.g. 24.0734, 75.0693" value="' + esc(S.draft.geoManual || "") + '"><div id="mgeoMsg" class="mute"></div></div></div>';
   SECS.forEach(s => {
-    h += '<div class="card"><h2>' + esc(s.t) + '</h2>';
+    h += '<div class="card"' + (s.t === "Type of property" ? ' data-sec="tp"' : '') + '><h2>' + esc(s.t) + '</h2>';
     if (s.f) h += '<div class="g">' + s.f.map(f => inp(f[0], f[1], f[2], f[3], f[4])).join("") + '</div>';
-    if (s.floors) { const fr = S.draft.flr || {}, ks = Object.keys(fr); h += '<h2 style="margin-top:14px">Floor-wise details</h2><div id="floors">' + (ks.length ? ks : ["f0"]).map(k => floorRow(k, fr[k] || {})).join("") + '</div><button class="btn gh" id="addFloor" style="margin-top:8px">➕ Add floor</button>'; }
+    if (s.floors) { const fr = S.draft.flr || {}, ks = Object.keys(fr); h += '<div id="flWrap"><h2 style="margin-top:14px">Floor-wise details</h2><div id="floors">' + (ks.length ? ks : ["f0"]).map(k => floorRow(k, fr[k] || {})).join("") + '</div><button class="btn gh" id="addFloor" style="margin-top:8px">➕ Add floor</button></div>'; }
     if (s.risk) { const dr = S.draft.risk || {}, ks = Object.keys(dr).filter(k => dr[k] && dr[k].type != null); h += '<div id="risks">' + (ks.length ? ks : ["c0"]).map(k => riskRow(k, dr[k] || {})).join("") + '</div><button class="btn gh" id="addRisk" style="margin-top:8px">➕ Add risk</button>'; }
     h += '</div>';
   });
@@ -253,7 +253,7 @@ function collect() {
   $$("#app [data-k]").forEach(el => { const v = el.type === "checkbox" ? el.checked : el.value.trim(); const p = el.dataset.k.split("."); let x = o; for (let i = 0; i < p.length - 1; i++) { x[p[i]] = x[p[i]] || {}; x = x[p[i]]; } x[p[p.length - 1]] = v; });
   return o;
 }
-function deps() { $$("[data-dep]").forEach(el => { el.style.display = ($('[data-k="' + el.dataset.dep + '"]') || {}).value === "Yes" ? "" : "none"; }); }
+function deps() { const isPlot = (($('[data-k="propType"]') || {}).value) === "Plot"; $$('[data-sec="tp"], #flWrap').forEach(el => { el.style.display = isPlot ? "none" : ""; }); $$("[data-dep]").forEach(el => { el.style.display = ($('[data-k="' + el.dataset.dep + '"]') || {}).value === "Yes" ? "" : "none"; }); }
 function saveDraft() { if (S.view !== "new") return; S.draft = collect(); if (!S.edit) LS.set("draft", S.draft); }
 function bindNew() {
   paintGeo();
@@ -278,6 +278,7 @@ async function submit() {
   if (!ADMIN && !d.visitType) miss.push("visit type");
   if (!ADMIN && !S.edit) d.visitDate = today();
   if (miss.length) { toast("Please fill: " + miss.join(", "), 4500); return; }
+  if (d.propType === "Plot") { SECS.forEach(sc => { if (sc.t === "Type of property") sc.f.forEach(f => delete d[f[0]]); }); d.flr = {}; }
   d.fl = floorsOf(d); delete d.flr;
   if (S.edit) {
     const E = S.edit, old = S.list.find(y => y.id === E.id) || {};
@@ -368,8 +369,9 @@ function vView(v) {
     '<table><tr><td class="k">Visit ID</td><td>' + V(v.id) + '</td><td class="k">Date of visit</td><td>' + V(fmtD(v.visitDate)) + '</td></tr><tr><td class="k">Geo-tag</td><td colspan="3">' + V(g.lat ? g.lat + ", " + g.lng + (g.manual ? "  (manual)" : "  (±" + g.acc + " m, " + new Date(g.t).toLocaleString("en-IN") + ")") : "") + (v.geoAuto ? '<br><span style="font-size:10px">Auto GPS: ' + esc(v.geoAuto.lat + ", " + v.geoAuto.lng + " (±" + v.geoAuto.acc + " m)") + '</span>' : '') + '<br><span style="font-size:10px">' + esc(gmap(g)) + '</span></td></tr></table></div>';
   SECS.forEach(s => {
     if (s.risk) { h += sec(s.t, '<table><tr><td>' + (risks.length ? '<span class="risk">⚠ ' + esc(risks.join(", ")) + '</span>' : V("None marked")) + '</td></tr></table>'); return; }
+    if (v.propType === "Plot" && s.t === "Type of property") return;
     let b = kv(get(s));
-    if (s.floors) b += cols.length ? '<table style="margin-top:4px"><tr><th>Floor</th>' + cols.map(c => '<th>' + esc(flLabel(c)) + '</th>').join("") + '</tr>' + FROWS.map(([rk, rl]) => '<tr><td class="k">' + rl + '</td>' + cols.map(c => '<td>' + V((fl[c] || {})[rk]) + '</td>').join("") + '</tr>').join("") + '</table>' : '<table style="margin-top:4px"><tr><td>Built-up: ' + V("Not applicable / not filled") + '</td></tr></table>';
+    if (s.floors && v.propType !== "Plot") b += cols.length ? '<table style="margin-top:4px"><tr><th>Floor</th>' + cols.map(c => '<th>' + esc(flLabel(c)) + '</th>').join("") + '</tr>' + FROWS.map(([rk, rl]) => '<tr><td class="k">' + rl + '</td>' + cols.map(c => '<td>' + V((fl[c] || {})[rk]) + '</td>').join("") + '</tr>').join("") + '</table>' : '<table style="margin-top:4px"><tr><td>Built-up: ' + V("Not applicable / not filled") + '</td></tr></table>';
     h += sec(s.t, b);
   });
   h += sketchBlk(v);
