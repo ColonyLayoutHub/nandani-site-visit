@@ -272,7 +272,7 @@ async function submit() {
   if (S.edit) {
     const E = S.edit, old = S.list.find(y => y.id === E.id) || {};
     if (!canEdit(old)) { toast("Ye visit sirf submit karne wala ya admin edit kar sakta hai", 5000); return; }
-    const u = { ...d, id: E.id, uid: old.uid || (sess() || {}).uid || "", geo, geoAuto: old.geoAuto || null, createdAt: old.createdAt || old.savedAt || Date.now(), editedAt: Date.now(), editedBy: cfg().by || (ADMIN ? "Admin" : d.visitBy), plotArea: d.plotArea || lw(d) || "", _upd: true };
+    const u = { ...d, id: E.id, uid: old.uid || (sess() || {}).uid || "", geo, geoAuto: old.geoAuto || null, createdAt: old.createdAt || old.savedAt || Date.now(), visitDate: (ADMIN ? d.visitDate : old.visitDate) || d.visitDate || old.visitDate, editedAt: Date.now(), editedBy: cfg().by || (ADMIN ? "Admin" : d.visitBy), plotArea: d.plotArea || lw(d) || "", _upd: true };
     delete u.server; delete u.synced; delete u.savedAt;
     const dup = dupOf(u);
     if (dup) { toast("Is location par ye case (" + dup.applicant + ") pehle se hai — update nahi hua", 5500); return; }
