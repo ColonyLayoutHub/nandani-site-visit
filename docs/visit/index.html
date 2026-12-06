@@ -215,7 +215,8 @@ function vNew() {
     if (s.risk) { const dr = S.draft.risk || {}, ks = Object.keys(dr).filter(k => dr[k] && dr[k].type != null); h += '<div id="risks">' + (ks.length ? ks : ["c0"]).map(k => riskRow(k, dr[k] || {})).join("") + '</div><button class="btn gh" id="addRisk" style="margin-top:8px">➕ Add risk</button>'; }
     h += '</div>';
   });
-  h += '<div class="card"><div class="g">' + '<div class="f"><label>Visit done by <i>*</i></label><input data-k="visitBy"' + ph("visitBy") + ' value="' + esc(S.draft.visitBy || cfg().by) + '"></div><div class="f"><label>Date</label><input data-k="visitDate" type="date" value="' + esc(S.draft.visitDate || today()) + '"></div></div></div>';
+  const lockF = !ADMIN, byV = lockF ? ((sess() || {}).name || cfg().by) : (S.draft.visitBy || cfg().by), dtV = lockF && !S.edit ? today() : (S.draft.visitDate || today()), ro = lockF ? ' readonly style="background:#eef1f6"' : "";
+  h += '<div class="card"><div class="g">' + '<div class="f"><label>Visit done by <i>*</i>' + (lockF ? " 🔒" : "") + '</label><input data-k="visitBy"' + ph("visitBy") + ro + ' value="' + esc(byV) + '"></div><div class="f"><label>Date' + (lockF ? " 🔒" : "") + '</label><input data-k="visitDate" type="date"' + ro + (lockF ? ' onfocus="this.blur()" onclick="return false"' : "") + ' value="' + esc(dtV) + '"></div></div>' + (lockF ? '<div class="mute" style="margin-top:6px">Naam aur date sirf admin badal sakta hai.</div>' : "") + '</div>';
   return h;
 }
 function riskRow(k, r) {
