@@ -32,7 +32,6 @@ input::placeholder,textarea::placeholder{color:#a7afc0;font-style:italic}
 .btn.big{width:100%;font-size:17px;padding:15px}
 .btn:disabled{opacity:.5}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{flex:1}
-.pin{background:none;border:0}
 .geo{display:flex;gap:10px;align-items:center}
 .geo .d{flex:1;font-size:13px}.geo .d b{font-size:15px}
 .ok{color:var(--green)}.bad{color:var(--red)}.mute{color:var(--mute);font-size:12px}
@@ -530,8 +529,7 @@ function drawMarkers(refit) {
   L2.forEach(v => { const c = v.server || v.synced ? "#1b2a4a" : "#e8772e"; pts.push([v.geo.lat, v.geo.lng]);
     const div = document.createElement("div"); div.innerHTML = '<b>' + esc(v.applicant) + '</b><br>' + (v.bank ? '<span style="color:#e8772e;font-weight:600">' + esc(v.bank) + '</span><br>' : '') + esc(v.mobile) + '<br>' + esc([v.village, v.teh].filter(Boolean).join(", ")) + '<br>' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '<br><a target="_blank" href="' + gmap(v.geo) + '">Google Maps</a>' + '<div style="margin-top:8px"><button class="btn" style="padding:6px 12px;font-size:13px" data-vid="' + esc(v.id) + '">' + (canEdit(v) ? '📄 Detail / ✏ Edit' : '📄 Detail') + '</button></div>';
     div.querySelector("button[data-vid]").onclick = () => { location.hash = "v-" + v.id; };
-    const ic = L.divIcon({ className: "pin", iconSize: [18, 25], iconAnchor: [9, 24], popupAnchor: [0, -22], html: '<svg width="18" height="25" viewBox="0 0 30 42" style="filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))"><path d="M15 1C7.3 1 1.5 6.9 1.5 14.2 1.5 24.5 15 41 15 41S28.5 24.5 28.5 14.2C28.5 6.9 22.7 1 15 1z" fill="' + c + '" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14.5" r="5.5" fill="#fff"/></svg>' });
-    L.marker([v.geo.lat, v.geo.lng], { icon: ic, title: v.applicant || "" }).bindPopup(div).addTo(S.layer); });
+    L.circleMarker([v.geo.lat, v.geo.lng], { radius: 8, color: "#fff", weight: 2, fillColor: c, fillOpacity: .95 }).bindPopup(div).addTo(S.layer); });
   if (refit === true && pts.length && !S.follow) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
   if (S.map) S.map.once("dragstart", () => { S.follow = false; });
 }
