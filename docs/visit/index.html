@@ -225,7 +225,6 @@ function vNew() {
   SECS.forEach(s => {
     h += '<div class="card"' + (s.t === "Type of property" ? ' data-sec="tp"' : '') + '><h2>' + esc(s.t) + '</h2>';
     if (s.f) h += '<div class="g">' + s.f.map(f => inp(f[0], f[1], f[2], f[3], f[4])).join("") + '</div>';
-    if (s.t === "Locality") h += '<div data-dep="propType:!Plot" style="margin-top:10px"><button type="button" class="btn gh" data-ai="bill" style="width:100%">📷 Bijli bill ki photo se Meter / Customer No. bharo (AI)</button><input type="file" id="aiBillF" accept="image/*" style="display:none"></div>';
     if (s.floors) { const fr = S.draft.flr || {}, ks = Object.keys(fr); h += '<div id="flWrap"><h2 style="margin-top:14px">Floor-wise details</h2><div id="floors">' + (ks.length ? ks : ["f0"]).map(k => floorRow(k, fr[k] || {})).join("") + '</div><button class="btn gh" id="addFloor" style="margin-top:8px">➕ Add floor</button></div>'; }
     if (s.risk) { const dr = S.draft.risk || {}, ks = Object.keys(dr).filter(k => dr[k] && dr[k].type != null); h += '<div id="risks">' + (ks.length ? ks : ["c0"]).map(k => riskRow(k, dr[k] || {})).join("") + '</div><button class="btn gh" id="addRisk" style="margin-top:8px">➕ Add risk</button>'; }
     h += '</div>';
