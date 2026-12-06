@@ -406,7 +406,7 @@ function sketchSvg(v) {
   const area = has(v.plotArea) ? String(v.plotArea).trim() : (L && W ? String(+(L * W).toFixed(2)) : "");
   const wrap = (t, n) => { const w = String(t || "").split(/\s+/).filter(Boolean), out = []; let cur = ""; w.forEach(x => { if ((cur + " " + x).trim().length > n && cur) { out.push(cur); cur = x; } else cur = (cur + " " + x).trim(); }); if (cur) out.push(cur); return out.slice(0, 4); };
   const txt = (x, y, lines, anchor, sz, fill, bold) => lines.map((s, i) => '<text x="' + x + '" y="' + (y + i * (sz + 3)) + '" text-anchor="' + anchor + '" font-size="' + sz + '" fill="' + (fill || "#1b2a4a") + '"' + (bold ? ' font-weight="700"' : '') + '>' + esc(s) + '</text>').join("");
-  const lab = d => { const t = B[d]; return [DN[d] + (has(t) ? ":" : "")].concat(has(t) ? wrap(t, 16) : []); };
+  const lab = d => { const t = B[d]; return has(t) ? wrap(t, 16) : []; };   // boundary text only: the compass gives the directions
   let s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 700" width="100%" style="display:block;font-family:Arial,Helvetica,sans-serif">';
   s += '<rect x="1" y="1" width="758" height="698" fill="#fff" stroke="#b9c2d3"/>';
   // roads on every road side (the main one is at the bottom)
@@ -422,12 +422,11 @@ function sketchSvg(v) {
   s += '<rect x="' + X + '" y="' + Y + '" width="' + pw + '" height="' + ph + '" fill="#eef4e6" stroke="#1b2a4a" stroke-width="3"/>';
   if (isB) {   // plot is the house: floor-wise details are written inside it
     const sh = x => String(x || "—").replace(/^Steel \/ Tin Shed$/i, "Tin Shed"), rows = fls.map(x => x.fl + " · " + sh(x.st) + " · " + (x.bua ? x.bua + " sq ft" : "—")), tot = fls.reduce((a, x) => a + x.n, 0);
-    const maxLen = Math.max(...rows.map(r => r.length), 14), fs = Math.max(8, Math.min(15, Math.floor(Math.min((pw - 16) / (maxLen * 0.56), (ph - 66) / ((rows.length + 2) * 1.5)))));
-    const lh = fs + 6, h0 = Y + 24, bodyH = lh * (rows.length + (tot ? 1 : 0)), y1 = h0 + 8 + Math.max(0, (ph - 70 - bodyH) / 2);
+    const maxLen = Math.max(...rows.map(r => r.length), 14), fs = Math.max(8, Math.min(15, Math.floor(Math.min((pw - 16) / (maxLen * 0.56), (ph - 66) / ((rows.length + 1) * 1.5)))));
+    const lh = fs + 6, h0 = Y + 24, bodyH = lh * rows.length, y1 = h0 + 8 + Math.max(0, (ph - 70 - bodyH) / 2);
     s += '' + txt(cx, h0, ["HOUSE"], "middle", 19, "#1b2a4a", 1) +
       '<line x1="' + (X + 12) + '" y1="' + (h0 + 8) + '" x2="' + (XR - 12) + '" y2="' + (h0 + 8) + '" stroke="#9aa6bd" stroke-width="1"/>' +
       rows.map((r, n) => txt(cx, y1 + 10 + n * lh, [r], "middle", fs, "#1b2a4a", 0)).join("") +
-      (tot ? txt(cx, y1 + 10 + rows.length * lh, ["Total built-up: " + (+tot.toFixed(2)) + " sq ft"], "middle", fs, "#c45a10", 1) : "") +
       (area ? txt(cx, YB - 10, ["Plot area: " + area + " sq ft"], "middle", Math.min(fs, 12), "#2f7a3a", 1) : "");
   } else s += txt(cx, Y + ph / 2 - 6, ["PLOT"], "middle", 18, "#1b2a4a", 1) + (area ? txt(cx, Y + ph / 2 + 18, ["Area: " + area + " sq ft"], "middle", 15, "#2f7a3a", 1) : "");
   // dimensions
@@ -438,7 +437,7 @@ function sketchSvg(v) {
   { const tl = lab(POS.top); s += txt(cx, Y - 44 - (tl.length - 1) * 18, tl, "middle", 14, "#1b2a4a", 0); }
   s += txt(XR + 62, Y + ph / 2 - 8, lab(POS.right), "start", 14);
   s += txt(X - 62, Y + ph / 2 - 8, lab(POS.left), "end", 14);
-  s += txt(cx, YB + 28, lab(POS.bottom).length ? [lab(POS.bottom).join(" ")] : [""], "middle", 15);
+  s += txt(cx, YB + 28, [lab(POS.bottom).join(" ")], "middle", 15);
   // compass
   const ccx = 90, ccy = 90, ang = { top: 0, right: 90, bottom: 180, left: 270 }[at.N];
   s += '<g transform="translate(' + ccx + ' ' + ccy + ')"><circle r="44" fill="#fff" stroke="#1b2a4a" stroke-width="1.5"/><g transform="rotate(' + ang + ')"><polygon points="0,-38 8,0 -8,0" fill="#c0392b"/><polygon points="0,38 8,0 -8,0" fill="#1b2a4a" opacity=".35"/></g>' +
