@@ -88,7 +88,9 @@ function parseGeo(t) { t = String(t || ""); const m = t.match(/(-?\d{1,2}\.\d+)\
 function distM(a, b) { const R = 6371000, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
 const normName = x => String(x || "").toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g, "");
 function dupOf(v) { return S.list.find(x => x.id !== v.id && x.geo && x.geo.lat && (String(x.mobile) === String(v.mobile) || (normName(x.applicant) && normName(x.applicant) === normName(v.applicant))) && distM(x.geo, v.geo) < 100); }
-const cfg = () => ({ url: LS.get("srv", "") || DEFAULT_SERVER, key: LS.get("key", "") || DEFAULT_KEY, by: LS.get("by", "") });
+const sess = () => LS.get("sess", null);
+const cfg = () => ({ url: LS.get("srv", "") || DEFAULT_SERVER, key: LS.get("key", "") || DEFAULT_KEY, by: (!ADMIN_MODE && sess() && sess().name) || LS.get("by", "") });
+const ADMIN_MODE = /[?&]admin=1/.test(location.search);
 
 /* ======= form definition (same as paper visit format) ======= */
 const OPT = {
@@ -123,11 +125,13 @@ const S = { view: "new", geo: null, geoErr: "", list: LS.get("visits", []), curr
 
 /* ======= routing ======= */
 window.addEventListener("hashchange", route);
-function route() { const h = location.hash.slice(1); S.view = h.startsWith("v-") ? "view" : (["new", "map", "list", "set"].includes(h) ? h : "new"); if (S.edit && S.view !== "new") endEdit(); render(); window.scrollTo(0, 0); }
+function route() { const h = location.hash.slice(1); S.view = h.startsWith("v-") ? "view" : (["new", "map", "list", "set", "fuel", "staff"].includes(h) ? h : "new"); if (S.edit && S.view !== "new") endEdit(); render(); window.scrollTo(0, 0); }
 function render() {
+  if (!ADMIN && !sess()) { $("#nav").innerHTML = ""; $$(".bar").forEach(b => b.remove()); $("#app").innerHTML = vLogin(); return; }
+  if (S.view === "staff" && !ADMIN) S.view = "new";
   const pend = S.list.filter(v => !v.server && !v.synced && mine(v)).length;
   if (S.view !== "map") stopLive();
-  $("#nav").innerHTML = [["new", "➕ New visit"], ["map", "🗺 Map"], ["list", (ADMIN ? "📋 All visits" : "📋 My visits") + (pend ? " (" + pend + " pending)" : "")], ["set", "⚙"]].map(t => '<a href="#' + t[0] + '" class="' + (S.view === t[0] ? "on" : "") + '">' + t[1] + '</a>').join("");
+  $("#nav").innerHTML = [["new", "➕ New visit"], ["map", "🗺 Map"], ["fuel", "⛽ Fuel"], ...(ADMIN ? [["staff", "👥 Staff"]] : []), ["list", (ADMIN ? "📋 All visits" : "📋 My visits") + (pend ? " (" + pend + " pending)" : "")], ["set", "⚙"]].map(t => '<a href="#' + t[0] + '" class="' + (S.view === t[0] ? "on" : "") + '">' + t[1] + '</a>').join("");
   $("#net").textContent = navigator.onLine ? "" : "Offline";
   const app = $("#app");
   if (S.view === "new") { app.innerHTML = vNew(); bindNew(); if (!S.geo && !S.edit) getGeo(); }
@@ -135,6 +139,8 @@ function render() {
   if (S.view === "map") { app.innerHTML = '<div class="row" style="margin-bottom:8px"><select id="mf" class="btn gh" style="font-weight:600"><option value="all">All visits</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="today">Today</option></select><span class="sp"></span><button class="btn gh" id="me">📍 Live location</button>' + (ADMIN ? '<button class="btn gh" id="kml">⬇ KML</button>' : '') + '</div><div class="row" style="margin-bottom:8px;gap:6px"><input id="gs" placeholder="Geo tag (22.7196, 75.8577) ya naam / mobile" style="flex:1;min-width:0"><button class="btn" id="gsb">🔍 Search</button></div><div id="map"></div><div class="mute" style="margin-top:6px">Marker par tap karke case dekhein. Har pin Google Maps mein bhi khulta hai.</div>'; drawMap(); }
   if (S.view === "list") { app.innerHTML = vList(); }
   if (S.view === "set") { app.innerHTML = vSet(); }
+  if (S.view === "fuel") { app.innerHTML = vFuel(); }
+  if (S.view === "staff") { app.innerHTML = vStaff(); }
   $$(".bar").forEach(b => b.remove());
   if (S.view === "new") document.body.insertAdjacentHTML("beforeend", '<div class="bar"><div class="in"><button class="btn gh" id="clr">' + (S.edit ? 'Cancel' : 'Clear') + '</button><button class="btn g2 big" id="sub" style="flex:1">' + (S.edit ? '✔ Update visit' : '✔ Submit &amp; make PDF') + '</button></div></div>');
   if (S.view === "view" && S.current) document.body.insertAdjacentHTML("beforeend", '<div class="bar"><div class="in">' + (canEdit(S.current) ? '<button class="btn gh big" id="edit">✏ Edit</button>' : '') + (ADMIN ? '<button class="btn gh big" id="del" style="color:#c62828">🗑 Delete</button>' : '') + '<button class="btn o big" id="pdf" style="flex:1">⬇ PDF</button><button class="btn big" id="share" style="flex:1">📤 Share PDF</button></div></div>');
@@ -260,7 +266,7 @@ async function submit() {
   if (S.edit) {
     const E = S.edit, old = S.list.find(y => y.id === E.id) || {};
     if (!canEdit(old)) { toast("Ye visit sirf submit karne wala ya admin edit kar sakta hai", 5000); return; }
-    const u = { ...d, id: E.id, geo, geoAuto: old.geoAuto || null, createdAt: old.createdAt || old.savedAt || Date.now(), editedAt: Date.now(), editedBy: cfg().by || (ADMIN ? "Admin" : d.visitBy), plotArea: d.plotArea || lw(d) || "", _upd: true };
+    const u = { ...d, id: E.id, uid: old.uid || (sess() || {}).uid || "", geo, geoAuto: old.geoAuto || null, createdAt: old.createdAt || old.savedAt || Date.now(), editedAt: Date.now(), editedBy: cfg().by || (ADMIN ? "Admin" : d.visitBy), plotArea: d.plotArea || lw(d) || "", _upd: true };
     delete u.server; delete u.synced; delete u.savedAt;
     const dup = dupOf(u);
     if (dup) { toast("Is location par ye case (" + dup.applicant + ") pehle se hai — update nahi hua", 5500); return; }
@@ -271,7 +277,7 @@ async function submit() {
     return;
   }
   LS.set("by", d.visitBy);
-  const v = { ...d, id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), geo, geoAuto: man && S.geo ? S.geo : null, createdAt: Date.now(), plotArea: d.plotArea || lw(d) || "" };
+  const v = { ...d, uid: (sess() || {}).uid || "", id: "V" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), geo, geoAuto: man && S.geo ? S.geo : null, createdAt: Date.now(), plotArea: d.plotArea || lw(d) || "" };
   const dup = dupOf(v);
   if (dup) { toast("Ye case (" + dup.applicant + ") isi location par pehle se save hai — dobara entry nahi hogi", 5500); location.hash = "v-" + dup.id; return; }
   S.list.unshift(v); LS.set("visits", S.list.slice(0, 500));
@@ -309,8 +315,8 @@ function endEdit() { S.edit = null; S.draft = LS.get("draft", {}); S.geo = null;
 async function push(v) {
   const c = cfg(); if (!c.url) return false;
   try {
-    const res = await fetch(c.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: v._upd ? "update" : "save", key: c.key, by: c.by, akey: ADMIN ? LS.get("akey", "") : "", visit: v }) });
-    const j = await res.json(); if (!j.ok) { toast("Server: " + j.error, 5000); if (j.denied) { const x = S.list.find(y => y.id === v.id); if (x) { delete x._upd; x.synced = true; LS.set("visits", S.list); fetchAll(); } } return false; }
+    const res = await fetch(c.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: v._upd ? "update" : "save", key: c.key, by: c.by, akey: ADMIN ? LS.get("akey", "") : "", uid: sess() ? sess().uid : "", token: sess() ? sess().token : "", visit: v }) });
+    const j = await res.json(); if (j.authfail && !ADMIN) { LS.set("sess", null); render(); return false; } if (!j.ok) { toast("Server: " + j.error, 5000); if (j.denied) { const x = S.list.find(y => y.id === v.id); if (x) { delete x._upd; x.synced = true; LS.set("visits", S.list); fetchAll(); } } return false; }
     if (j.duplicate && j.existing && j.existing !== v.id) { S.list = S.list.filter(y => y.id !== v.id); LS.set("visits", S.list); toast("Ye case isi location par server par pehle se hai — dobara entry nahi hui", 5500); if (location.hash === "#v-" + v.id) location.hash = "v-" + j.existing; fetchAll(); return true; }
     const x = S.list.find(y => y.id === v.id); if (x) { x.synced = true; delete x._upd; LS.set("visits", S.list); }
     return true;
@@ -445,9 +451,178 @@ function kml() {
   toast("Google My Maps → Create map → Import → ye KML file", 5000);
 }
 
+/* ======= login / staff / fuel ======= */
+const POSTJ = (o) => { const c = cfg(); return fetch(c.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ key: c.key, ...o }) }).then(r => r.json()); };
+function vLogin() {
+  setTimeout(() => { const b = $("#lg"); if (b) b.onclick = doLogin; const p = $("#lpw"); if (p) p.onkeydown = e => { if (e.key === "Enter") doLogin(); }; });
+  return '<div class="card"><h2>Login</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Employee ID</label><input id="lid" autocapitalize="off" autocomplete="username"></div><div class="f"><label>Password</label><input id="lpw" type="password" autocomplete="current-password"></div><button class="btn g2 big" id="lg">Login</button></div><div class="mute" style="margin-top:8px">ID / password nahi hai to admin se maangein.</div></div>';
+}
+async function doLogin() {
+  const id = $("#lid").value.trim(), pw = $("#lpw").value; if (!id || !pw) { toast("ID aur password bharein"); return; }
+  const b = $("#lg"); b.disabled = true; b.textContent = "Login ho raha…";
+  try {
+    const j = await POSTJ({ action: "login", uid: id, pw });
+    if (!j.ok) { toast(j.error || "Login nahi hua", 4500); b.disabled = false; b.textContent = "Login"; return; }
+    LS.set("sess", { ...j.user, token: j.token }); LS.set("by", j.user.name); S.geo = null; toast("Namaste " + j.user.name); location.hash = "new"; render(); syncPending(); fetchAll();
+  } catch (e) { toast("Server se connect nahi hua", 4000); b.disabled = false; b.textContent = "Login"; }
+}
+async function loadUsers() { const j = await POSTJ({ action: "users", akey: LS.get("akey", "") }); if (!j.ok) throw new Error(j.error); S.users = j.users; return j.users; }
+
+function vStaff() { setTimeout(async () => { try { await loadUsers(); drawStaff(); } catch (e) { const o = $("#stf"); if (o) o.innerHTML = '<div class="card">' + esc(e.message || "Server error") + '</div>'; } }); return '<div id="stf"><div class="mute">Load ho raha…</div></div>'; }
+function drawStaff(ed) {
+  const U = S.users || [], e = ed || {};
+  const list = U.map(u => '<div class="item" data-u="' + esc(u.uid) + '"><div class="sp"><div class="t">' + esc(u.name) + ' <span class="mute">' + esc(u.uid) + '</span></div><div class="mute">Base: ' + esc(u.baseName || "—") + (u.baseLat !== "" ? " ✓" : " (location nahi)") + ' · ₹' + esc(u.rate) + '/km</div></div>' + (u.active ? "" : '<span class="tag p">band</span>') + '<span class="tag">Edit</span></div>').join("") || '<div class="mute">Abhi koi employee nahi.</div>';
+  $("#stf").innerHTML = '<div class="card"><h2>Employees (' + U.length + ')</h2>' + list + '</div>' +
+    '<div class="card"><h2>' + (e.uid ? "Edit: " + esc(e.name) : "Naya employee") + '</h2><div class="g" style="grid-template-columns:1fr">' +
+    '<div class="f"><label>Naam (Visit done by me yahi aayega)</label><input id="su_n" value="' + esc(e.name || "") + '"></div>' +
+    '<div class="f"><label>Employee ID (login ke liye)</label><input id="su_i" autocapitalize="off" value="' + esc(e.uid || "") + '"' + (e.uid ? " readonly" : "") + '></div>' +
+    '<div class="f"><label>Password' + (e.uid ? " (badalna ho tabhi likhein)" : "") + '</label><input id="su_p" placeholder="' + (e.uid ? "khali = same rahega" : "kam se kam 4 akshar") + '"></div>' +
+    '<div class="f"><label>Base place (jaise Mandsaur)</label><input id="su_b" value="' + esc(e.baseName || "") + '"></div>' +
+    '<div class="f"><label>Base geo tag (24.0734, 75.0693)</label><input id="su_g" value="' + esc(e.baseLat !== undefined && e.baseLat !== "" ? e.baseLat + ", " + e.baseLng : "") + '"></div>' +
+    '<button class="btn gh" id="su_loc">📍 Meri abhi ki location lo</button>' +
+    '<div class="f"><label>Fuel rate (₹ / km)</label><input id="su_r" type="number" step="0.1" value="' + esc(e.rate || 3) + '"></div>' +
+    '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="su_a" ' + (e.active === false ? "" : "checked") + '> Account chalu hai</label>' +
+    '<button class="btn g2 big" id="su_s">' + (e.uid ? "Update" : "Employee banao") + '</button>' +
+    (e.uid ? '<button class="btn gh" id="su_x">Naya form</button><button class="btn gh" id="su_d" style="color:#c62828">🗑 Account delete</button>' : "") + '</div></div>';
+  $$("#stf [data-u]").forEach(el => el.onclick = () => { drawStaff(S.users.find(u => u.uid === el.dataset.u)); window.scrollTo(0, document.body.scrollHeight); });
+  $("#su_loc").onclick = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { $("#su_g").value = p.coords.latitude.toFixed(6) + ", " + p.coords.longitude.toFixed(6); }, () => toast("Location nahi mili"), { enableHighAccuracy: true, timeout: 15000 }) : toast("Location support nahi");
+  $("#su_s").onclick = async () => {
+    const n = $("#su_n").value.trim(), i = $("#su_i").value.trim(), pw = $("#su_p").value, g = $("#su_g").value.trim() ? parseGeo($("#su_g").value) : null;
+    if (!n || !i) { toast("Naam aur ID bharein"); return; }
+    if (!e.uid && pw.length < 4) { toast("Password kam se kam 4 akshar ka rakhein"); return; }
+    if ($("#su_g").value.trim() && !g) { toast("Geo tag galat hai — aise likhein: 24.0734, 75.0693", 4500); return; }
+    try { const j = await POSTJ({ action: "userSave", akey: LS.get("akey", ""), user: { uid: i, name: n, pw, baseName: $("#su_b").value.trim(), baseLat: g ? g.lat : "", baseLng: g ? g.lng : "", rate: +$("#su_r").value || 3, active: $("#su_a").checked } }); if (!j.ok) { toast(j.error, 4500); return; } toast("Save ho gaya ✓"); await loadUsers(); drawStaff(); } catch (x) { toast("Server se connect nahi hua", 4000); }
+  };
+  if ($("#su_x")) $("#su_x").onclick = () => drawStaff();
+  if ($("#su_d")) $("#su_d").onclick = async () => { if (!confirm(e.name + " ka account delete karein? Uski purani visits waise hi rahengi.")) return; try { const j = await POSTJ({ action: "userDel", akey: LS.get("akey", ""), uid: e.uid }); if (!j.ok) { toast(j.error, 4500); return; } toast("Delete ho gaya"); await loadUsers(); drawStaff(); } catch (x) { toast("Server se connect nahi hua", 4000); } };
+}
+
+/* ---- fuel / km ---- */
+const placeOf = v => String(v.village || v.teh || v.dist || "Site").trim();
+const monLabel = mo => { const d = new Date(mo + "-01T00:00:00"); return d.toLocaleDateString("en-US", { month: "long", year: "numeric" }).toUpperCase(); };
+async function roadLegs(pts) {
+  const key = pts.map(p => (+p.lat).toFixed(5) + "," + (+p.lng).toFixed(5)).join(";"), cache = LS.get("kmc", {});
+  if (cache[key]) return cache[key];
+  let legs = null;
+  try { const r = await fetch("https://router.project-osrm.org/route/v1/driving/" + pts.map(p => p.lng + "," + p.lat).join(";") + "?overview=false"); const j = await r.json(); if (j.code === "Ok") legs = j.routes[0].legs.map(l => Math.round(l.distance / 1000)); } catch (e) { }
+  if (!legs) return { legs: pts.slice(1).map((p, i) => Math.round(distM(pts[i], p) / 1000 * 1.3)), approx: true };
+  const res = { legs, approx: false }; cache[key] = res; try { LS.set("kmc", cache); } catch (e) { } return res;
+}
+async function calcUser(u, mo) {
+  const vs = S.list.filter(v => v.geo && v.geo.lat && String(v.visitDate || "").slice(0, 7) === mo && ((v.uid && String(v.uid).toLowerCase() === String(u.uid).toLowerCase()) || norm(v.visitBy) === norm(u.name)));
+  const out = { user: u, days: [], totalKm: 0, visits: vs.length, approx: false };
+  if (!vs.length) return out;
+  if (u.baseLat === "" || u.baseLat == null) { out.err = "Base location nahi hai"; return out; }
+  const base = { lat: +u.baseLat, lng: +u.baseLng }, bn = u.baseName || "Base";
+  const byDay = {}; vs.forEach(v => (byDay[v.visitDate] = byDay[v.visitDate] || []).push(v));
+  for (const date of Object.keys(byDay).sort()) {
+    const dv = byDay[date].sort((a, b) => (a.createdAt || a.savedAt || 0) - (b.createdAt || b.savedAt || 0));
+    const r = await roadLegs([base, ...dv.map(v => v.geo), base]); if (r.approx) out.approx = true;
+    const rows = r.legs.map((km, i) => ({ from: i === 0 ? bn : placeOf(dv[i - 1]), to: i < dv.length ? placeOf(dv[i]) : bn, km, app: i < dv.length ? dv[i].applicant : "", company: i < dv.length ? (dv[i].bank || "") : "" }));
+    const dk = rows.reduce((a, x) => a + x.km, 0); out.days.push({ date, rows, km: dk }); out.totalKm += dk;
+  }
+  return out;
+}
+function vFuel() {
+  setTimeout(() => { $("#fgo").onclick = fuelRun; fuelRun(); });
+  return '<div class="card"><div class="row" style="gap:8px"><input type="month" id="fm" value="' + (S.fuelMo || today().slice(0, 7)) + '" style="flex:1"><button class="btn" id="fgo">Dikhao</button></div><div class="mute" style="margin-top:6px">Base → visit 1 → visit 2 → … → base. Km sadak ke raaste se (visit ke geo tag se).</div></div><div id="fout"></div>';
+}
+async function fuelRun() {
+  const mo = $("#fm").value || today().slice(0, 7); S.fuelMo = mo; const out = $("#fout");
+  out.innerHTML = '<div class="card mute" id="fprog">Visits la rahe hain…</div>';
+  await fetchAll();
+  let users;
+  try { users = ADMIN ? (await loadUsers()).filter(u => u.active) : [sess()]; } catch (e) { out.innerHTML = '<div class="card">' + esc(e.message || "Error") + '</div>'; return; }
+  const R = [];
+  for (let i = 0; i < users.length; i++) { const p = $("#fprog"); if (p) p.textContent = "Km nikal rahe hain… " + (i + 1) + " / " + users.length + " (" + users[i].name + ")"; R.push(await calcUser(users[i], mo)); }
+  S.fuelR = R; drawFuel(ADMIN ? null : users[0].uid);
+}
+function drawFuel(uid) {
+  const R = S.fuelR || [], mo = S.fuelMo, out = $("#fout"); if (!out) return;
+  const tkm = R.reduce((a, r) => a + r.totalKm, 0), tfu = R.reduce((a, r) => a + r.totalKm * (+r.user.rate || 3), 0), mx = Math.max(1, ...R.map(r => r.totalKm));
+  let h = "";
+  if (ADMIN) {
+    h += '<div class="card"><h2>Sabhi employees — ' + esc(monLabel(mo)) + '</h2>' +
+      R.map(r => '<div class="item" data-f="' + esc(r.user.uid) + '"><div class="sp"><div class="t">' + esc(r.user.name) + '</div><div style="background:#e8edf6;border-radius:4px;height:8px;margin:5px 0"><div style="background:#1b2a4a;height:8px;border-radius:4px;width:' + Math.round(r.totalKm / mx * 100) + '%"></div></div><div class="mute">' + r.visits + ' visit · ' + r.days.length + ' din · ' + r.totalKm + ' km · ₹' + Math.round(r.totalKm * (+r.user.rate || 3)) + (r.err ? ' · ⚠ ' + esc(r.err) : "") + (r.approx ? " · ~approx" : "") + '</div></div></div>').join("") +
+      '<div style="margin-top:10px;font-weight:700">Total: ' + tkm + ' km · ₹' + Math.round(tfu) + '</div><button class="btn g2 big" id="xall" style="margin-top:10px">⬇ Excel (sabhi employees, alag sheet + dashboard)</button></div>';
+  }
+  const sel = uid ? R.find(r => r.user.uid === uid) : null;
+  if (sel) {
+    const rate = +sel.user.rate || 3;
+    h += '<div class="card"><h2>' + esc(sel.user.name) + ' — ' + esc(monLabel(mo)) + '</h2><div class="mute">' + sel.visits + ' visit · ' + sel.days.length + ' din · <b>' + sel.totalKm + ' km</b> × ₹' + rate + ' = <b>₹' + Math.round(sel.totalKm * rate) + '</b>' + (sel.approx ? " (kuch km andaza — route nahi mila)" : "") + '</div>' + (sel.err ? '<div class="mute" style="color:#c62828">⚠ ' + esc(sel.err) + ' (Admin → Staff me base geo tag daalein)</div>' : "") +
+      sel.days.map(d => '<div style="margin-top:10px;font-weight:700">' + esc(fmtD(d.date)) + ' <span class="mute">· ' + d.km + ' km</span></div>' + d.rows.map(x => '<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px"><div style="flex:1">' + esc(x.from) + ' → ' + esc(x.to) + (x.app ? '<div class="mute">' + esc(x.app) + '</div>' : "") + '</div><div><b>' + x.km + '</b> km</div></div>').join("")).join("") +
+      '<button class="btn g2 big" id="x1" style="margin-top:12px">⬇ Excel (' + esc(sel.user.name) + ')</button></div>';
+  } else if (ADMIN) h += '<div class="mute" style="padding:6px">Kisi employee par tap karein — din-wise route dikhega.</div>';
+  out.innerHTML = h;
+  $$("#fout [data-f]").forEach(el => el.onclick = () => { drawFuel(el.dataset.f); setTimeout(() => { const x = $("#x1"); if (x) x.scrollIntoView({ behavior: "smooth", block: "center" }); }, 50); });
+  if ($("#xall")) $("#xall").onclick = () => fuelXlsx(R);
+  if ($("#x1")) $("#x1").onclick = () => fuelXlsx([sel]);
+}
+async function fuelXlsx(list) {
+  toast("Excel ban rahi hai…", 2500);
+  try { await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"); } catch (e) { toast("Excel library load nahi hui — internet check karein", 4500); return; }
+  const mo = S.fuelMo, ML = monLabel(mo), wb = new ExcelJS.Workbook(), navy = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1F3864" } };
+  const bd = { top: { style: "thin", color: { argb: "FFBFC7D5" } }, left: { style: "thin", color: { argb: "FFBFC7D5" } }, bottom: { style: "thin", color: { argb: "FFBFC7D5" } }, right: { style: "thin", color: { argb: "FFBFC7D5" } } };
+  const dash = wb.addWorksheet("Dashboard"); const names = new Set(["dashboard", "lists"]); const info = [];
+  const lst = wb.addWorksheet("Lists"); lst.getCell("A1").value = "Finance Companies (dropdown source)"; lst.getCell("A1").font = { bold: true }; BANKS.forEach((b, i) => lst.getCell("A" + (i + 2)).value = b); lst.getColumn(1).width = 34;
+  for (const r of list) {
+    let nm = String(r.user.name).replace(/[\[\]:*?\/\\]/g, " ").trim().slice(0, 28) || "Employee", k = nm, n = 2; while (names.has(k.toLowerCase())) k = nm.slice(0, 26) + " " + n++; names.add(k.toLowerCase()); nm = k;
+    const ws = wb.addWorksheet(nm), rate = +r.user.rate || 3;
+    ws.mergeCells("A1:G1"); ws.getCell("A1").value = "EXPENSE SHEET  |  " + ML; ws.getCell("A1").fill = navy; ws.getCell("A1").font = { bold: true, size: 14, color: { argb: "FFFFFFFF" } }; ws.getCell("A1").alignment = { vertical: "middle", horizontal: "left" }; ws.getRow(1).height = 26;
+    ws.mergeCells("A2:G2"); ws.getCell("A2").value = r.user.name; ws.getCell("A2").font = { bold: true, size: 12 };
+    ["S. No.", "Date of Visit", "Application Name", "Company Name", "From", "To", "KM"].forEach((t, i) => { const c = ws.getCell(3, i + 1); c.value = t; c.fill = navy; c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; c.border = bd; });
+    [8, 16, 34, 28, 22, 22, 9].forEach((w, i) => ws.getColumn(i + 1).width = w);
+    let row = 4;
+    for (const d of r.days) {
+      const first = row;
+      d.rows.forEach((x, i) => {
+        ws.getCell(row, 1).value = { formula: "ROW()-ROW($A$3)", result: row - 3 };
+        if (i === 0) { ws.getCell(row, 2).value = new Date(d.date + "T00:00:00Z"); ws.getCell(row, 2).numFmt = "dd-mmm-yyyy"; }
+        ws.getCell(row, 3).value = x.app; ws.getCell(row, 4).value = x.company; ws.getCell(row, 5).value = x.from; ws.getCell(row, 6).value = x.to; ws.getCell(row, 7).value = x.km;
+        for (let c = 1; c <= 7; c++) { const cell = ws.getCell(row, c); cell.border = bd; cell.alignment = { vertical: "middle", horizontal: c === 1 || c === 2 || c === 7 ? "center" : "left", wrapText: true }; }
+        if (x.company) ws.getCell(row, 4).dataValidation = { type: "list", allowBlank: true, formulae: ["Lists!$A$2:$A$" + (BANKS.length + 1)] };
+        row++;
+      });
+      if (row - 1 > first) ws.mergeCells("B" + first + ":B" + (row - 1));
+    }
+    const last = row - 1, tot = row + 1;
+    const lab = (rw, t) => { ws.mergeCells("E" + rw + ":F" + rw); const c = ws.getCell("E" + rw); c.value = t; c.font = { bold: true }; c.alignment = { horizontal: "right" }; };
+    lab(tot, "Total KM"); ws.getCell("G" + tot).value = { formula: last >= 4 ? "SUM(G4:G" + last + ")" : "0", result: r.totalKm };
+    lab(tot + 1, "Rate per KM (₹)"); ws.getCell("G" + (tot + 1)).value = rate;
+    lab(tot + 2, "Total Fuel Amount (Total KM × Rate)"); ws.getCell("G" + (tot + 2)).value = { formula: "G" + tot + "*G" + (tot + 1), result: r.totalKm * rate };
+    for (let q = tot; q <= tot + 2; q++) { ws.getCell("G" + q).font = { bold: true }; ws.getCell("G" + q).alignment = { horizontal: "center" }; ws.getCell("G" + q).border = bd; }
+    ws.getCell("G" + (tot + 1)).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } };
+    ws.views = [{ state: "frozen", ySplit: 3 }];
+    info.push({ r, nm, tot, rate });
+  }
+  dash.mergeCells("A1:I1"); dash.getCell("A1").value = "FUEL EXPENSE DASHBOARD  |  " + ML; dash.getCell("A1").fill = navy; dash.getCell("A1").font = { bold: true, size: 15, color: { argb: "FFFFFFFF" } }; dash.getRow(1).height = 28;
+  dash.mergeCells("A2:I2"); dash.getCell("A2").value = "Nandani Associates — sabhi employees ka km aur fuel amount (rate har employee ki sheet me badal sakte hain)"; dash.getCell("A2").font = { italic: true, color: { argb: "FF555555" } };
+  ["S. No.", "Employee", "ID", "Base", "Days", "Visits", "Total KM", "Fuel Amount (₹)", "KM chart"].forEach((t, i) => { const c = dash.getCell(4, i + 1); c.value = t; c.fill = navy; c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; c.border = bd; });
+  [8, 26, 14, 18, 8, 9, 12, 18, 34].forEach((w, i) => dash.getColumn(i + 1).width = w);
+  const f0 = 5, fl = 4 + info.length, mxk = Math.max(1, ...info.map(x => x.r.totalKm));
+  info.forEach((x, i) => {
+    const rw = f0 + i, q = "'" + x.nm + "'!";
+    dash.getCell(rw, 1).value = i + 1; dash.getCell(rw, 2).value = x.r.user.name; dash.getCell(rw, 3).value = x.r.user.uid; dash.getCell(rw, 4).value = x.r.user.baseName || ""; dash.getCell(rw, 5).value = x.r.days.length; dash.getCell(rw, 6).value = x.r.visits;
+    dash.getCell(rw, 7).value = { formula: q + "G" + x.tot, result: x.r.totalKm }; dash.getCell(rw, 8).value = { formula: q + "G" + (x.tot + 2), result: x.r.totalKm * x.rate };
+    dash.getCell(rw, 9).value = { formula: 'REPT("█",ROUND(G' + rw + "/MAX($G$" + f0 + ":$G$" + fl + ")*30,0))", result: "█".repeat(Math.round(x.r.totalKm / mxk * 30)) }; dash.getCell(rw, 9).font = { color: { argb: "FF1F3864" } };
+    for (let c = 1; c <= 9; c++) { dash.getCell(rw, c).border = bd; if (c !== 2 && c !== 4 && c !== 9) dash.getCell(rw, c).alignment = { horizontal: "center" }; }
+    dash.getCell(rw, 8).numFmt = "#,##0";
+  });
+  const gt = fl + 1; dash.mergeCells("A" + gt + ":D" + gt); dash.getCell("A" + gt).value = "GRAND TOTAL"; dash.getCell("A" + gt).alignment = { horizontal: "right" };
+  const sumf = (col) => info.length ? "SUM(" + col + f0 + ":" + col + fl + ")" : "0";
+  dash.getCell("E" + gt).value = { formula: sumf("E"), result: info.reduce((a, x) => a + x.r.days.length, 0) }; dash.getCell("F" + gt).value = { formula: sumf("F"), result: info.reduce((a, x) => a + x.r.visits, 0) };
+  dash.getCell("G" + gt).value = { formula: sumf("G"), result: info.reduce((a, x) => a + x.r.totalKm, 0) }; dash.getCell("H" + gt).value = { formula: sumf("H"), result: info.reduce((a, x) => a + x.r.totalKm * x.rate, 0) }; dash.getCell("H" + gt).numFmt = "#,##0";
+  for (let c = 1; c <= 9; c++) { const cc = dash.getCell(gt, c); cc.font = { bold: true }; cc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDDE6F5" } }; cc.border = bd; if (c >= 5 && c <= 8) cc.alignment = { horizontal: "center" }; }
+  dash.views = [{ state: "frozen", ySplit: 4 }]; wb.views = [{ activeTab: 0 }];
+  const buf = await wb.xlsx.writeBuffer(), a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  a.download = (list.length === 1 ? "Fuel " + list[0].user.name : "Fuel Expense All Employees") + " " + mo + ".xlsx"; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000); toast("Excel ready ✓");
+}
+
 /* ======= settings ======= */
 function vSet() {
   const c = cfg();
+  if (!ADMIN && sess()) { setTimeout(() => { $("#lo").onclick = () => { if (confirm("Logout karein?")) { LS.set("sess", null); render(); } }; }); const u = sess(); return '<div class="card"><h2>Mera account</h2><div><b>' + esc(u.name) + '</b> <span class="mute">(' + esc(u.uid) + ')</span></div><div class="mute">Base: ' + esc(u.baseName || "—") + '</div><button class="btn gh big" id="lo" style="margin-top:10px">Logout</button></div><div class="card mute">Phone mein abhi ' + S.list.length + ' visit, ' + S.list.filter(v => !v.server && !v.synced).length + ' pending. Location ke liye Chrome → ⋮ → Settings → Site settings → Location → Allow.</div>'; }
   setTimeout(() => { $("#ss").onclick = async () => { LS.set("srv", $("#su").value.trim()); LS.set("key", $("#sk").value.trim()); LS.set("by", $("#sb").value.trim()); if ($("#sak")) LS.set("akey", $("#sak").value.trim()); toast("Saved — test kar rahe hain…"); try { const r = await fetch($("#su").value.trim() + "?key=" + encodeURIComponent($("#sk").value.trim())); const j = await r.json(); toast(j.ok ? "Server OK ✓" : "Server: " + j.error, 5000); if (j.ok) syncPending(); } catch (e) { toast("Server se connect nahi hua — URL check karein", 5000); } }; });
   if (ADMIN) setTimeout(bindBulk);
   return (ADMIN ? bulkCard() : "") + '<div class="card"><h2>Settings (is phone ke liye)</h2><div class="g" style="grid-template-columns:1fr"><div class="f"><label>Server URL (Apps Script /exec)</label><input id="su" value="' + esc(c.url) + '" placeholder="https://script.google.com/macros/s/…/exec"></div><div class="f"><label>Team key</label><input id="sk" value="' + esc(c.key) + '"></div><div class="f"><label>Mera naam (Visit done by)</label><input id="sb" value="' + esc(c.by) + '"></div>' + (ADMIN ? '<div class="f"><label>Admin key (sabki visit edit karne ke liye)</label><input id="sak" value="' + esc(LS.get("akey", "")) + '"></div>' : '') + '<button class="btn g2 big" id="ss">Save &amp; test</button></div></div>' +

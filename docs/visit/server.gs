@@ -39,6 +39,11 @@ function doPost(e) {
   try {
     var b = JSON.parse(e.postData.contents);
     if (b.key !== TEAM_KEY) return out_({ ok: false, error: 'Team key galat hai' });
+    if (b.action === 'login') return out_(login_(b.uid, b.pw));
+    if (b.action === 'users') return out_(users_(b.akey));
+    if (b.action === 'userSave') return out_(userSave_(b.user || {}, b.akey));
+    if (b.action === 'userDel') return out_(userDel_(b.uid, b.akey));
+    if ((b.action === 'save' || b.action === 'update') && !auth_(b)) return out_({ ok: false, authfail: true, error: 'Dobara login karein' });
     if (b.action === 'save') return out_(save_(b.visit || {}));
     if (b.action === 'update') return out_(update_(b.visit || {}, b.by, b.akey));
     if (b.action === 'delete') return out_(delete_(b.id, b.akey));
@@ -124,4 +129,67 @@ function list_() {
     rows.push(data);
   }
   return rows;
+}
+
+
+/* ===== employee accounts (Users sheet) ===== */
+var UHEAD = ['ID', 'Name', 'Salt', 'Password hash', 'Base place', 'Base lat', 'Base lng', 'Rate per km', 'Active', 'Created'];
+var SECRET = ADMIN_KEY + '|tok-v1';
+function hex_(bytes) { return bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join(''); }
+function hash_(salt, pw) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pw, Utilities.Charset.UTF_8)); }
+function tok_(uid, hash) { return hex_(Utilities.computeHmacSha256Signature(String(uid).toLowerCase() + ':' + hash, SECRET)); }
+function usersSheet_() {
+  var ss = sheet_().getParent(), sh = ss.getSheetByName('Users');
+  if (!sh) { sh = ss.insertSheet('Users'); sh.appendRow(UHEAD); sh.setFrozenRows(1); sh.getRange(1, 1, 1, UHEAD.length).setFontWeight('bold').setBackground('#1b2a4a').setFontColor('#ffffff'); }
+  return sh;
+}
+function userFind_(uid) {
+  var sh = usersSheet_(), n = sh.getLastRow(); if (n < 2) return null;
+  var vals = sh.getRange(2, 1, n - 1, UHEAD.length).getValues(), k = String(uid || '').trim().toLowerCase();
+  for (var i = 0; i < vals.length; i++) if (String(vals[i][0]).trim().toLowerCase() === k) return { row: i + 2, v: vals[i] };
+  return null;
+}
+function userObj_(r) { return { uid: String(r[0]), name: r[1], baseName: r[4], baseLat: r[5] === '' ? '' : +r[5], baseLng: r[6] === '' ? '' : +r[6], rate: +r[7] || 3, active: r[8] !== 'N' }; }
+function hasUsers_() { return usersSheet_().getLastRow() > 1; }
+function auth_(b) {
+  if (!hasUsers_()) return true;                       // no accounts created yet
+  if (b.akey && b.akey === ADMIN_KEY) return true;
+  var u = userFind_(b.uid); if (!u || u.v[8] === 'N') return false;
+  return !!b.token && b.token === tok_(u.v[0], u.v[3]);
+}
+function login_(uid, pw) {
+  var u = userFind_(uid);
+  if (!u || u.v[8] === 'N' || hash_(u.v[2], String(pw || '')) !== u.v[3]) return { ok: false, error: 'ID ya password galat hai' };
+  return { ok: true, user: userObj_(u.v), token: tok_(u.v[0], u.v[3]) };
+}
+function users_(akey) {
+  if (akey !== ADMIN_KEY) return { ok: false, error: 'Admin key galat hai (Settings me Admin key bharein)' };
+  var sh = usersSheet_(), n = sh.getLastRow(), out = [];
+  if (n > 1) { var vals = sh.getRange(2, 1, n - 1, UHEAD.length).getValues(); for (var i = 0; i < vals.length; i++) out.push(userObj_(vals[i])); }
+  return { ok: true, users: out };
+}
+function userSave_(u, akey) {
+  if (akey !== ADMIN_KEY) return { ok: false, error: 'Admin key galat hai' };
+  var uid = String(u.uid || '').trim(); if (!uid || !u.name) return { ok: false, error: 'ID aur naam zaroori hai' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var f = userFind_(uid), sh = usersSheet_(), row;
+    var lat = u.baseLat === '' || u.baseLat == null ? '' : +u.baseLat, lng = u.baseLng === '' || u.baseLng == null ? '' : +u.baseLng;
+    if (f) {
+      var salt = f.v[2], hash = f.v[3];
+      if (u.pw) { salt = Utilities.getUuid(); hash = hash_(salt, String(u.pw)); }
+      row = [f.v[0], u.name, salt, hash, u.baseName || '', lat, lng, +u.rate || 3, u.active === false ? 'N' : 'Y', f.v[9]];
+      sh.getRange(f.row, 1, 1, UHEAD.length).setValues([row]);
+    } else {
+      if (!u.pw) return { ok: false, error: 'Naye employee ka password zaroori hai' };
+      var s2 = Utilities.getUuid();
+      sh.appendRow([uid, u.name, s2, hash_(s2, String(u.pw)), u.baseName || '', lat, lng, +u.rate || 3, u.active === false ? 'N' : 'Y', new Date()]);
+    }
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+function userDel_(uid, akey) {
+  if (akey !== ADMIN_KEY) return { ok: false, error: 'Admin key galat hai' };
+  var f = userFind_(uid); if (!f) return { ok: true };
+  usersSheet_().deleteRow(f.row); return { ok: true };
 }
