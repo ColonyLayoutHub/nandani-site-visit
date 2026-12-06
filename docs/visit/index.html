@@ -128,7 +128,7 @@ const S = { view: "new", geo: null, geoErr: "", list: LS.get("visits", []), curr
 
 /* ======= routing ======= */
 window.addEventListener("hashchange", route);
-function route() { const h = location.hash.slice(1); S.view = h.startsWith("v-") ? "view" : (["new", "map", "list", "set", "fuel", "staff", "dash"].includes(h) ? h : (ADMIN ? "dash" : "new")); if (S.edit && S.view !== "new") endEdit(); render(); window.scrollTo(0, 0); }
+function route() { const h = location.hash.slice(1), pv = S.view; S.view = h.startsWith("v-") ? "view" : (["new", "map", "list", "set", "fuel", "staff", "dash"].includes(h) ? h : (ADMIN ? "dash" : "new")); if (S.view === "view" && pv !== "view") S.delFrom = pv === "map" ? "map" : "list"; if (S.edit && S.view !== "new") endEdit(); render(); window.scrollTo(0, 0); }
 function render() {
   if (!ADMIN && !sess()) { $("#nav").innerHTML = ""; $$(".bar").forEach(b => b.remove()); $("#app").innerHTML = vLogin(); return; }
   if (S.view === "staff" && !ADMIN) S.view = "new";
@@ -312,7 +312,7 @@ async function delVisit(v) {
       const j = await res.json(); if (!j.ok) { toast("Server: " + j.error, 5000); if (b) { b.disabled = false; b.textContent = "🗑 Delete"; } return; }
     }
     S.list = S.list.filter(y => y.id !== v.id); LS.set("visits", S.list); toast("Deleted");
-    location.hash = "map";
+    location.hash = S.delFrom || "list";
   } catch (e) { toast("Delete failed — check internet", 4000); if (b) { b.disabled = false; b.textContent = "🗑 Delete"; } }
 }
 function endEdit() { S.edit = null; S.draft = LS.get("draft", {}); S.geo = null; }
