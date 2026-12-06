@@ -363,9 +363,11 @@ window.addEventListener("offline", render);
 function vView(v) {
   if (!v) return '<div class="card">Visit not found. <a href="#list">List</a></div>';
   const V = x => '<span class="v">' + esc(x == null || x === "" ? "—" : x) + '</span>';
-  const kv = rows => '<table>' + rows.map((r, i) => i % 2 ? "" : '<tr><td class="k">' + esc(r[0]) + '</td><td>' + V(r[1]) + '</td>' + (rows[i + 1] ? '<td class="k">' + esc(rows[i + 1][0]) + '</td><td>' + V(rows[i + 1][1]) + '</td>' : '<td></td><td></td>') + '</tr>').join("") + '</table>';
+  const kv = rows => { let h = '<table>', pend = null; const flush = () => { if (pend) { h += '<tr><td class="k">' + esc(pend[0]) + '</td><td>' + V(pend[1]) + '</td><td></td><td></td></tr>'; pend = null; } };
+    rows.forEach(r => { if (r[2] === "full") { flush(); h += '<tr><td class="k">' + esc(r[0]) + '</td><td colspan="3" style="white-space:pre-wrap;min-height:60px">' + V(r[1]) + '</td></tr>'; } else if (pend) { h += '<tr><td class="k">' + esc(pend[0]) + '</td><td>' + V(pend[1]) + '</td><td class="k">' + esc(r[0]) + '</td><td>' + V(r[1]) + '</td></tr>'; pend = null; } else pend = r; });
+    flush(); return h + '</table>'; };
   const sec = (t, b) => '<div class="blk"><div class="s">' + esc(t) + '</div>' + b + '</div>';
-  const get = (s) => s.f.filter(f => !f[4] || depOk(k => v[k], f[4])).map(([k, l]) => [l.replace(/ — auto \/ manual| \(Hindi chalega\)|\(.*?…\)/g, "").trim(), v[k]]);
+  const get = (s) => s.f.filter(f => !f[4] || depOk(k => v[k], f[4])).map(([k, l, t]) => [l.replace(/ — auto \/ manual| \(Hindi chalega\)|\(.*?…\)/g, "").trim(), v[k], t === "area" ? "full" : ""]);
   const g = v.geo || {}; const fl = v.fl || {}; const cols = flCols(fl);
   const risks = Object.values(v.risk || {}).filter(r => r && r.type && r.type !== "No risk").map(r => (r.type === "Other" ? (r.name || "Other") : r.type) + (r.note ? " (" + r.note + ")" : ""));
   let h = '<div class="row" style="margin-bottom:8px"><a class="btn gh" href="#list" style="text-decoration:none">← Visits</a><span class="sp"></span>' + (v.server || v.synced ? '<span class="tag">✓ Server</span>' : '<span class="tag p">Phone only — pending</span>') + '</div><div style="overflow-x:auto"><div class="rep" id="rep">';
