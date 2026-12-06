@@ -380,8 +380,7 @@ function vView(v) {
     if (s.floors && v.propType !== "Plot") b += cols.length ? '<table style="margin-top:4px"><tr><th>Floor</th>' + cols.map(c => '<th>' + esc(flLabel(c)) + '</th>').join("") + '</tr>' + FROWS.map(([rk, rl]) => '<tr><td class="k">' + rl + '</td>' + cols.map(c => '<td>' + V((fl[c] || {})[rk]) + '</td>').join("") + '</tr>').join("") + '</table>' : '<table style="margin-top:4px"><tr><td>Built-up: ' + V("Not applicable / not filled") + '</td></tr></table>';
     h += sec(s.t, b);
   });
-  h += sketchBlk(v);
-  h += '<div class="blk"><div class="ft"><div>Visit done by: ' + V(v.visitBy) + '</div><div>Bank: ' + V(v.bank) + '</div><div>Visit type: ' + V(v.visitType) + '</div>' + (v.editedAt ? '<div>Edited: ' + V((v.editedBy || "") + " · " + fmtD(new Date(v.editedAt).toISOString().slice(0, 10))) + '</div>' : '') + '</div></div><div class="cr" style="text-align:center;font-size:10px;color:#7a8396;margin-top:10px">App developed by Sandeep Patidar</div></div></div>';
+  h += '<div class="blk"><div class="ft"><div>Visit done by: ' + V(v.visitBy) + '</div><div>Bank: ' + V(v.bank) + '</div><div>Visit type: ' + V(v.visitType) + '</div>' + (v.editedAt ? '<div>Edited: ' + V((v.editedBy || "") + " · " + fmtD(new Date(v.editedAt).toISOString().slice(0, 10))) + '</div>' : '') + '</div></div>' + sketchBlk(v) + '<div class="cr" style="text-align:center;font-size:10px;color:#7a8396;margin-top:10px">App developed by Sandeep Patidar</div></div></div>';
   setTimeout(() => { const p = $("#pdf"), s = $("#share"); if (p) p.onclick = () => makePdf(v, false); const ed = $("#edit"); if (ed) ed.onclick = () => startEdit(v); const dl = $("#del"); if (dl) dl.onclick = () => delVisit(v); if (s) s.onclick = () => makePdf(v, true); });
   return h;
 }
@@ -458,15 +457,12 @@ async function makePdf(v, share) {
     await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
     const hold = document.createElement("div"); hold.style.cssText = "position:fixed;left:-9999px;top:0;width:794px"; hold.appendChild($("#rep").cloneNode(true)); document.body.appendChild(hold);
     const el = hold.firstChild; el.style.width = "794px"; el.style.maxWidth = "none"; el.style.border = "0";
-    const sk = el.querySelector(".sk"); let skCv = null;
-    if (sk) { sk.remove(); const sh = document.createElement("div"); sh.style.cssText = "position:fixed;left:-9999px;top:0;width:794px;background:#fff"; const wr = document.createElement("div"); wr.className = "rep"; wr.style.cssText = "width:794px;max-width:none;border:0;padding:20px 28px;box-sizing:border-box"; const lh0 = $("#rep").querySelector(".blk"); if (lh0) { const c = lh0.cloneNode(true); wr.appendChild(c); } wr.appendChild(sk); { const cr = document.createElement("div"); cr.style.cssText = "text-align:center;font-size:10px;color:#7a8396;margin-top:10px"; cr.textContent = "App developed by Sandeep Patidar"; wr.appendChild(cr); } sh.appendChild(wr); document.body.appendChild(sh); skCv = await html2canvas(wr, { scale: 2, backgroundColor: "#fff", width: 794, windowWidth: 794 }); sh.remove(); }
     const top0 = el.getBoundingClientRect().top, H = el.scrollHeight, pageH = Math.floor(794 * 297 / 210) - 30;
     const ends = [...el.querySelectorAll(".blk, tr")].map(b => b.getBoundingClientRect().bottom - top0);
     const br = [0]; let st = 0; while (H - st > pageH) { const c = ends.filter(e => e > st + 60 && e <= st + pageH); const b = c.length ? Math.max(...c) : st + pageH; br.push(b); st = b; } br.push(H);
     const cv = await html2canvas(el, { scale: 2, backgroundColor: "#fff", width: 794, windowWidth: 794 }); hold.remove();
     const sc = cv.width / 794, { jsPDF } = window.jspdf, pdf = new jsPDF({ unit: "pt", format: "a4" }), W = pdf.internal.pageSize.getWidth();
     for (let i = 0; i < br.length - 1; i++) { const y0 = Math.round(br[i] * sc), y1 = Math.round(br[i + 1] * sc), pc = document.createElement("canvas"); pc.width = cv.width; pc.height = Math.max(1, y1 - y0); const g = pc.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, pc.width, pc.height); g.drawImage(cv, 0, y0, cv.width, y1 - y0, 0, 0, cv.width, y1 - y0); if (i) pdf.addPage(); pdf.addImage(pc.toDataURL("image/jpeg", .9), "JPEG", 0, 14, W, (y1 - y0) / sc * W / 794); }
-    if (skCv) { pdf.addPage(); pdf.addImage(skCv.toDataURL("image/jpeg", .92), "JPEG", 0, 14, W, skCv.height / skCv.width * W); }
     const blob = pdf.output("blob"), name = pdfName(v), file = new File([blob], name, { type: "application/pdf" });
     if (share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); }
     else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); if (share) toast("Sharing is not supported here — PDF downloaded"); else toast("PDF downloaded ✓"); }
