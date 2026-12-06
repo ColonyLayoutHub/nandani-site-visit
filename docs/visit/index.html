@@ -106,7 +106,7 @@ const OPT = {
 };
 const SECS = [
   { t: "Applicant", f: [["applicant", "Applicant name", "", 1], ["so", "S/o / W/o"], ["mobile", "Mobile no.", "tel", 1], ["bank", "Bank / Client", BANKS, 1], ["visitType", "Visit type", OPT.visitType, 1], ["propType", "Type of property", ["Building", "Plot", "Flat"]]] },
-  { t: "Person met", f: [["personMet", "Person met at site"], ["relation", "Relation", OPT.relation], ["personMobile", "Contact no.", "tel"]] },
+  { t: "Person met", f: [["personType", "Person met at site", ["Self", "Other"]], ["personMet", "Name of person met", "", 0, "personType:!Self"], ["relation", "Relation", OPT.relation], ["personMobile", "Contact no.", "tel", 0, "personType:!Self"]] },
   { t: "Address at site", f: [["hn", "HN / Plot no."], ["wn", "Ward no."], ["gali", "Gali / Mohalla"], ["village", "Village / Colony"], ["teh", "Teh / Post"], ["dist", "District"], ["landmark", "Landmark"], ["pin", "Pin code", "pin"]] },
   { t: "Type of property", f: [["structure", "Structure type", OPT.structure], ["use", "Use (Resi/Com/Mix/Ind)", OPT.use], ["locClass", "Mid / Low / High", OPT.locClass], ["locType", "Locality Resi / Comm", OPT.locType], ["occupied", "Occupied by", OPT.occ], ["occName", "Occupied person name"], ["tenure", "Tenure"], ["age", "Age of property (yrs)", "num"], ["floors", "No. of floors", OPT.floors], ["onFloor", "Located on floor"], ["slab", "Slab type", OPT.slab], ["toiletKitchen", "Toilet & kitchen avail.", OPT.yn], ["proposedWork", "Proposed work if any"], ["workStage", "Work stage"], ["exteriors", "Exteriors of property"]] },
   { t: "Four boundaries as per site", f: [["bE", "East"], ["bW", "West"], ["bN", "North"], ["bS", "South"]] },
@@ -253,7 +253,8 @@ function collect() {
   $$("#app [data-k]").forEach(el => { const v = el.type === "checkbox" ? el.checked : el.value.trim(); const p = el.dataset.k.split("."); let x = o; for (let i = 0; i < p.length - 1; i++) { x[p[i]] = x[p[i]] || {}; x = x[p[i]]; } x[p[p.length - 1]] = v; });
   return o;
 }
-function deps() { const isPlot = (($('[data-k="propType"]') || {}).value) === "Plot"; $$('[data-sec="tp"], #flWrap').forEach(el => { el.style.display = isPlot ? "none" : ""; }); $$("[data-dep]").forEach(el => { el.style.display = ($('[data-k="' + el.dataset.dep + '"]') || {}).value === "Yes" ? "" : "none"; }); }
+const depOk = (get, dep) => { const [k, w] = String(dep).split(":"); const val = get(k); if (w === undefined) return val === "Yes"; return w[0] === "!" ? val !== w.slice(1) : val === w; };
+function deps() { const isPlot = (($('[data-k="propType"]') || {}).value) === "Plot"; $$('[data-sec="tp"], #flWrap').forEach(el => { el.style.display = isPlot ? "none" : ""; }); $$("[data-dep]").forEach(el => { el.style.display = depOk(k => ($('[data-k="' + k + '"]') || {}).value, el.dataset.dep) ? "" : "none"; }); }
 function saveDraft() { if (S.view !== "new") return; S.draft = collect(); if (!S.edit) LS.set("draft", S.draft); }
 function bindNew() {
   paintGeo();
@@ -278,6 +279,7 @@ async function submit() {
   if (!ADMIN && !d.visitType) miss.push("visit type");
   if (!ADMIN && !S.edit) d.visitDate = today();
   if (miss.length) { toast("Please fill: " + miss.join(", "), 4500); return; }
+  if (d.personType === "Self") { d.personMet = ""; d.personMobile = ""; }
   if (d.propType === "Plot") { SECS.forEach(sc => { if (sc.t === "Type of property") sc.f.forEach(f => delete d[f[0]]); }); d.flr = {}; }
   d.fl = floorsOf(d); delete d.flr;
   if (S.edit) {
@@ -361,7 +363,7 @@ function vView(v) {
   const V = x => '<span class="v">' + esc(x == null || x === "" ? "—" : x) + '</span>';
   const kv = rows => '<table>' + rows.map((r, i) => i % 2 ? "" : '<tr><td class="k">' + esc(r[0]) + '</td><td>' + V(r[1]) + '</td>' + (rows[i + 1] ? '<td class="k">' + esc(rows[i + 1][0]) + '</td><td>' + V(rows[i + 1][1]) + '</td>' : '<td></td><td></td>') + '</tr>').join("") + '</table>';
   const sec = (t, b) => '<div class="blk"><div class="s">' + esc(t) + '</div>' + b + '</div>';
-  const get = (s) => s.f.filter(f => !f[4] || v[f[4]] === "Yes").map(([k, l]) => [l.replace(/ — auto \/ manual| \(Hindi chalega\)|\(.*?…\)/g, "").trim(), v[k]]);
+  const get = (s) => s.f.filter(f => !f[4] || depOk(k => v[k], f[4])).map(([k, l]) => [l.replace(/ — auto \/ manual| \(Hindi chalega\)|\(.*?…\)/g, "").trim(), v[k]]);
   const g = v.geo || {}; const fl = v.fl || {}; const cols = flCols(fl);
   const risks = Object.values(v.risk || {}).filter(r => r && r.type && r.type !== "No risk").map(r => (r.type === "Other" ? (r.name || "Other") : r.type) + (r.note ? " (" + r.note + ")" : ""));
   let h = '<div class="row" style="margin-bottom:8px"><a class="btn gh" href="#list" style="text-decoration:none">← Visits</a><span class="sp"></span>' + (v.server || v.synced ? '<span class="tag">✓ Server</span>' : '<span class="tag p">Phone only — pending</span>') + '</div><div style="overflow-x:auto"><div class="rep" id="rep">';
