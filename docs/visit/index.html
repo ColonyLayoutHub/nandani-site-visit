@@ -405,8 +405,8 @@ function drawMap() {
   osm.addTo(S.map); L.control.layers({ "🗺 Map": osm, "🛰 Satellite": sat }, null, { position: "topright", collapsed: false }).addTo(S.map);
   $("#gsb").onclick = geoSearch; $("#gs").onkeydown = e => { if (e.key === "Enter") geoSearch(); };
   S.layer = L.layerGroup().addTo(S.map);
-  $("#mf").onchange = drawMarkers; if ($("#kml")) $("#kml").onclick = kml; $("#me").onclick = startLive;
-  drawMarkers(); fetchAll();
+  $("#mf").onchange = () => { S.follow = false; drawMarkers(true); }; if ($("#kml")) $("#kml").onclick = kml; $("#me").onclick = startLive;
+  S.msig = null; drawMarkers(true); fetchAll();
 }
 function geoSearch() {
   const q = ($("#gs").value || "").trim(); if (!q || !S.map) return;
@@ -424,13 +424,16 @@ function geoSearch() {
   S.follow = true; S.map.fitBounds(hit.map(v => [v.geo.lat, v.geo.lng]), { padding: [40, 40], maxZoom: 17 }); toast(hit.length + " visit mili");
 }
 function filtered() { const f = ($("#mf") || {}).value || "all", now = Date.now(); return S.list.filter(v => v.geo && v.geo.lat && (f === "all" || (f === "today" ? v.visitDate === today() : now - new Date(v.visitDate || v.createdAt).getTime() <= +f * 864e5))); }
-function drawMarkers() {
-  if (!S.map) return; S.layer.clearLayers(); const L2 = filtered(); const pts = [];
+function drawMarkers(refit) {
+  if (!S.map) return; const L2 = filtered();
+  const sig = L2.map(v => v.id + (v.server || v.synced ? 1 : 0) + v.geo.lat + v.geo.lng + (v.applicant || "") + (v.editedAt || "")).join("|");
+  if (refit !== true && S.msig === sig) return;   // nothing changed: do not redraw (keeps zoom and open popup)
+  S.msig = sig; S.layer.clearLayers(); const pts = [];
   L2.forEach(v => { const c = v.server || v.synced ? "#1b2a4a" : "#e8772e"; pts.push([v.geo.lat, v.geo.lng]);
     const div = document.createElement("div"); div.innerHTML = '<b>' + esc(v.applicant) + '</b><br>' + (v.bank ? '<span style="color:#e8772e;font-weight:600">' + esc(v.bank) + '</span><br>' : '') + esc(v.mobile) + '<br>' + esc([v.village, v.teh].filter(Boolean).join(", ")) + '<br>' + esc(fmtD(v.visitDate)) + ' · ' + esc(v.visitBy) + '<br><a target="_blank" href="' + gmap(v.geo) + '">Google Maps</a>' + '<div style="margin-top:8px"><button class="btn" style="padding:6px 12px;font-size:13px" data-vid="' + esc(v.id) + '">' + (canEdit(v) ? '📄 Detail / ✏ Edit' : '📄 Detail') + '</button></div>';
     div.querySelector("button[data-vid]").onclick = () => { location.hash = "v-" + v.id; };
     L.circleMarker([v.geo.lat, v.geo.lng], { radius: 8, color: "#fff", weight: 2, fillColor: c, fillOpacity: .95 }).bindPopup(div).addTo(S.layer); });
-  if (pts.length && !S.follow) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
+  if (refit === true && pts.length && !S.follow) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
   if (S.map) S.map.once("dragstart", () => { S.follow = false; });
 }
 function startLive() {   // one-shot: only when "Live location" is tapped; map is not moved again after that
