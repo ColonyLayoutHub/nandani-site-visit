@@ -78,7 +78,10 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 function toast(m, ms) { const t = $("#toast"); t.textContent = m; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", ms || 3000); }
-const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+let LIVE = null;   // server time (phone clock is not trusted)
+const nowMs = () => LIVE ? LIVE.base + (performance.now() - LIVE.t0) : Date.now();
+const today = () => new Date(nowMs()).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+async function syncTime() { try { const c = cfg(); if (!c.url) return; const r = await fetch(c.url + (c.url.includes("?") ? "&" : "?") + "action=time&key=" + encodeURIComponent(c.key)); const j = await r.json(); if (j.ok && j.now) { LIVE = { base: j.now, t0: performance.now() }; const di = document.querySelector("[data-k=visitDate]"); if (di && di.readOnly && !S.edit) di.value = today(); } } catch (e) { } }
 const fmtD = s => { if (!s) return ""; const d = new Date(String(s).length === 10 ? s + "T00:00:00" : s); return isNaN(d) ? s : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }); };
 const gmap = g => g && g.lat ? "https://www.google.com/maps?q=" + g.lat + "," + g.lng : "";
 function loadScript(src) { return new Promise((res, rej) => { if (document.querySelector('script[src="' + src + '"]')) return res(); const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load " + src)); document.head.appendChild(s); }); }
@@ -263,6 +266,7 @@ async function submit() {
   if (!d.applicant) miss.push("applicant name");
   if (!/^\d{10}$/.test(d.mobile || "")) miss.push("10 digit mobile");
   if (!d.visitBy) miss.push("visit done by");
+  if (!ADMIN && !S.edit) d.visitDate = today();
   if (miss.length) { toast("Bharna baaki: " + miss.join(", "), 4500); return; }
   d.fl = floorsOf(d); delete d.flr;
   if (S.edit) {
@@ -750,7 +754,7 @@ async function bulkUpload() {
 
 /* ======= boot ======= */
 route();
-syncPending(); fetchAll();
+syncTime(); syncPending(); fetchAll();
 </script>
 </body>
 </html>

@@ -31,6 +31,7 @@ function sheet_() {
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.key !== TEAM_KEY) return out_({ ok: false, error: 'Team key galat hai' });
+  if (p.action === 'time') return out_({ ok: true, now: Date.now(), date: istDate_(0) });
   if (p.action === 'list') return out_({ ok: true, rows: list_() });
   return out_({ ok: true, msg: 'Nandani visit server OK', sheet: sheet_().getParent().getUrl() });
 }
@@ -44,12 +45,16 @@ function doPost(e) {
     if (b.action === 'userSave') return out_(userSave_(b.user || {}, b.akey));
     if (b.action === 'userDel') return out_(userDel_(b.uid, b.akey));
     if ((b.action === 'save' || b.action === 'update') && !auth_(b)) return out_({ ok: false, authfail: true, error: 'Dobara login karein' });
-    if (b.action === 'save') return out_(save_(b.visit || {}));
+    if (b.action === 'save') { var sv = b.visit || {}; if (b.akey !== ADMIN_KEY) sv.visitDate = clampDate_(sv.visitDate); return out_(save_(sv)); }
     if (b.action === 'update') return out_(update_(b.visit || {}, b.by, b.akey));
     if (b.action === 'delete') return out_(delete_(b.id, b.akey));
     return out_({ ok: false, error: 'unknown action' });
   } catch (err) { return out_({ ok: false, error: String(err) }); }
 }
+
+function istDate_(daysAgo) { return Utilities.formatDate(new Date(Date.now() - (daysAgo || 0) * 864e5), 'Asia/Kolkata', 'yyyy-MM-dd'); }
+// employee visit date = server date (phone clock not trusted); offline-synced entries may be up to 2 days old
+function clampDate_(d) { d = String(d || ''); var t = istDate_(0), m = istDate_(2); return (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= t && d >= m) ? d : t; }
 
 function save_(v) {
   if (!v.id || !v.applicant || !v.mobile) return { ok: false, error: 'Applicant, mobile required' };
@@ -92,6 +97,7 @@ function update_(v, by, akey) {
     try { old = JSON.parse(sh.getRange(row, 17).getValue()); } catch (e) { old = {}; }
     var nm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
     var isAdmin = akey && akey === ADMIN_KEY;
+    if (!isAdmin) v.visitDate = old.visitDate || v.visitDate;   // employee date lock
     if (!isAdmin && (!nm(by) || nm(by) !== nm(old.visitBy))) return { ok: false, denied: true, error: 'Ye visit sirf submit karne wala ya admin edit kar sakta hai' };
     var g = v.geo || {}; delete v._upd;
     sh.getRange(row, 3, 1, 15).setValues([[v.visitDate || '', v.applicant, "'" + v.mobile, g.lat || '', g.lng || '', g.acc || '',
