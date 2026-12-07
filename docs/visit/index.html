@@ -771,7 +771,6 @@ async function fuelXlsx(list) {
   const mo = S.fuelMo, ML = monLabel(mo), wb = new ExcelJS.Workbook(), navy = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1F3864" } };
   const bd = { top: { style: "thin", color: { argb: "FFBFC7D5" } }, left: { style: "thin", color: { argb: "FFBFC7D5" } }, bottom: { style: "thin", color: { argb: "FFBFC7D5" } }, right: { style: "thin", color: { argb: "FFBFC7D5" } } };
   const dash = wb.addWorksheet("Dashboard"); const names = new Set(["dashboard", "lists"]); const info = [];
-  const lst = wb.addWorksheet("Lists"); lst.getCell("A1").value = "Finance Companies (dropdown source)"; lst.getCell("A1").font = { bold: true }; BANKS.forEach((b, i) => lst.getCell("A" + (i + 2)).value = b); lst.getColumn(1).width = 34;
   for (const r of list) {
     let nm = String(r.user.name).replace(/[\[\]:*?\/\\]/g, " ").trim().slice(0, 28) || "Employee", k = nm, n = 2; while (names.has(k.toLowerCase())) k = nm.slice(0, 26) + " " + n++; names.add(k.toLowerCase()); nm = k;
     const ws = wb.addWorksheet(nm), rate = +r.user.rate || 3;
@@ -791,7 +790,7 @@ async function fuelXlsx(list) {
         ws.getCell(row, 3).value = x.app; ws.getCell(row, 4).value = x.company; ws.getCell(row, 5).value = x.from; ws.getCell(row, 6).value = x.to; ws.getCell(row, 7).value = x.km; ws.getCell(row, 8).value = dt;
         ws.getCell(row, 2).numFmt = "dd-mmm-yyyy"; ws.getCell(row, 7).numFmt = "#,##0.0"; ws.getCell(row, 8).numFmt = "mmm-yyyy";
         for (let c = 1; c <= 8; c++) { const cell = ws.getCell(row, c); cell.fill = fillOf(col); cell.border = bd2; cell.font = c === 2 ? AR({ bold: true, color: { argb: "FF1F3864" } }) : AR({}); cell.alignment = { vertical: "middle", horizontal: c === 1 || c === 2 || c === 7 || c === 8 ? "center" : "left", wrapText: true }; }
-        if (x.company) ws.getCell(row, 4).dataValidation = { type: "list", allowBlank: true, formulae: ["Lists!$A$2:$A$" + (BANKS.length + 1)] };
+        if (x.company) ws.getCell(row, 4).dataValidation = { type: "list", allowBlank: true, formulae: ['"' + BANKS.join(",") + '"'] };
         row++;
       });
       if (row - 1 > first) ws.mergeCells("B" + first + ":B" + (row - 1));
