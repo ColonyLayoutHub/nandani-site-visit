@@ -112,7 +112,7 @@ const SECS = [
   { t: "Type of property", f: [["structure", "Structure type", OPT.structure], ["use", "Use (Resi/Com/Mix/Ind)", OPT.use], ["locClass", "Mid / Low / High", OPT.locClass], ["locType", "Locality Resi / Comm", OPT.locType], ["occupied", "Occupied by", OPT.occ], ["occName", "Occupied person name"], ["tenure", "Tenure"], ["age", "Age of property (yrs)", "num"], ["floors", "No. of floors", OPT.floors], ["onFloor", "Located on floor"], ["slab", "Slab type", OPT.slab], ["toiletKitchen", "Toilet & kitchen avail.", OPT.yn], ["proposedWork", "Proposed work if any"], ["workStage", "Work stage"], ["exteriors", "Exteriors of property"]] },
   { t: "Four boundaries as per site", f: [["bE", "East"], ["bW", "West"], ["bN", "North"], ["bS", "South"]] },
   { t: "Plot", f: [["plotW", "Width (ft)", "num"], ["plotL", "Length (ft)", "num"], ["plotArea", "Plot area (sqft) — auto / manual", "num"]], floors: true },
-  { t: "Locality", f: [["roadType", "Type of Road", OPT.road], ["roadWidth", "Road Width (ft)", "num"], ["demarcation", "Demarcation of plot", ["None", "Temporary", "Permanent", "Partial"], 0, "propType:Plot"], ["meter", "Electricity Meter", OPT.yn, 0, "propType:!Plot"], ["meterNo", "Meter No.", "", 0, "meter&propType:!Plot"], ["bill", "Electricity Bill", OPT.yn, 0, "propType:!Plot"], ["custNo", "Customer No.", "", 0, "bill&propType:!Plot"], ["rlyName", "Nearest Railway Station"], ["rlyKm", "Distance to Railway Station (km)"], ["busName", "Nearest Bus Stand"], ["busKm", "Distance to Bus Stand (km)"]] },
+  { t: "Locality", f: [["roadType", "Type of Road", OPT.road], ["roadWidth", "Road Width (ft)", "num"], ["demarcation", "Demarcation of plot", ["None", "Temporary", "Permanent", "Partial"], 0, "propType:Plot"], ["meter", "Electricity Meter", OPT.yn, 0, "propType:!Plot"], ["meterNo", "Meter No.", "", 0, "meter&propType:!Plot"], ["bill", "Electricity Bill", OPT.yn, 0, "propType:!Plot"], ["custNo", "Customer No.", "", 0, "bill&propType:!Plot"]] },
   { t: "Risks", risk: [["nala", "Nala"], ["ht", "HT line"], ["grave", "Grave yard"], ["river", "River bank"], ["master", "As per master plan"], ["negative", "Negative area"]] },
   { t: "Remarks & rates", f: [["landRate", "Land rate in locality (₹/sqft)", "num"], ["unitValue", "House / unit value in locality (₹)", "num"], ["remarks", "Remarks of visitor (Hindi chalega)", "area"]] }
 ];
@@ -182,31 +182,6 @@ function paintGeo(msg) {
   el.innerHTML = '<div class="d">' + (g ? '<b class="ok">📍 ' + g.lat + ', ' + g.lng + '</b><br>Accuracy ±' + g.acc + ' m · ' + new Date(g.t).toLocaleTimeString("en-IN") + ' · <a target="_blank" href="' + gmap(g) + '">Google Map</a>' + (g.acc > 50 ? '<br><span class="bad">Low accuracy — wait 10 sec and try again</span>' : '') : (msg ? esc(msg) : '<span class="bad">' + esc(S.geoErr || "Location not captured") + '</span>')) + '</div><button class="btn o" id="geoBtn">' + (g ? "↻ Again" : "📍 Get location") + '</button>';
   $("#geoBtn").onclick = () => getGeo(true);
 }
-/* nearest railway station / bus stand (OpenStreetMap data via Overpass; road km via OSRM) */
-const hav = (a, b, c, d) => { const R = 6371, r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r, q = Math.sin(x / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(y / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(q)); };
-async function overpass(q) {
-  for (const u of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) { try { const r = await fetch(u + "?data=" + encodeURIComponent(q)); if (r.ok) return (await r.json()).elements || []; } catch (e) { } }
-  return null;
-}
-async function roadKm(g, p) {
-  try { const r = await fetch("https://router.project-osrm.org/route/v1/driving/" + g.lng + "," + g.lat + ";" + p.lon + "," + p.lat + "?overview=false"); const j = await r.json(); if (j.routes && j.routes[0]) return j.routes[0].distance / 1000; } catch (e) { }
-  return null;
-}
-async function nearby(g) {
-  const need = ["rlyName", "rlyKm", "busName", "busKm"].some(k => { const el = $('[data-k="' + k + '"]'); return el && !el.value; }); if (!need) return;
-  const key = g.lat + "," + g.lng; S.nbKey = key;
-  const A = "(around:30000," + g.lat + "," + g.lng + ")", B = "(around:6000," + g.lat + "," + g.lng + ")";
-  const els = await overpass('[out:json][timeout:25];(nwr["railway"~"^(station|halt)$"]["station"!="subway"]' + A + ';nwr["amenity"="bus_station"]' + A + ';node["highway"="bus_stop"]["name"]' + B + ';);out center tags 400;');
-  if (S.nbKey !== key) return; if (!els) { toast("Station / bus stand auto-fill: server busy — fill by hand", 4000); return; }
-  const pt = e => ({ lat: e.lat != null ? e.lat : e.center && e.center.lat, lon: e.lon != null ? e.lon : e.center && e.center.lon, name: (e.tags && (e.tags["name:en"] || e.tags.name)) || "", t: e.tags || {} });
-  const items = els.map(pt).filter(x => x.lat != null && x.name).map(x => ({ ...x, d: hav(g.lat, g.lng, x.lat, x.lon) })).sort((a, b) => a.d - b.d);
-  const rly = items.find(x => /^(station|halt)$/.test(x.t.railway || "")), bus = items.find(x => x.t.amenity === "bus_station") || items.find(x => x.t.highway === "bus_stop");
-  const fill = (k, v) => { const el = $('[data-k="' + k + '"]'); if (el && !el.value && v !== "" && v != null) { el.value = v; el.style.background = "#fffbe6"; } };
-  const one = async (nk, kk, x) => { if (!x) return; fill(nk, nk === "rlyName" && !/station|halt|junction|jn/i.test(x.name) ? x.name + " Railway Station" : x.name); const rk = await roadKm(g, x); if (S.nbKey !== key) return; fill(kk, (rk != null ? rk : x.d).toFixed(1)); };
-  await Promise.all([one("rlyName", "rlyKm", rly), one("busName", "busKm", bus)]);
-  if (!rly && !bus) toast("No station / bus stand found on the map nearby — fill by hand", 4000);
-  saveDraft();
-}
 async function reverse(g) {   // fill village / tehsil / district from location (OpenStreetMap), only empty fields
   try {
     const r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=en&lat=" + g.lat + "&lon=" + g.lng);
@@ -224,7 +199,6 @@ async function reverse(g) {   // fill village / tehsil / district from location 
     fill("dist", (a.state_district || "").replace(/ District$/, ""));
     saveDraft();
   } catch (e) { }
-  nearby(g);
 }
 
 /* ======= new visit form ======= */
