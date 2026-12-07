@@ -775,30 +775,34 @@ async function fuelXlsx(list) {
   for (const r of list) {
     let nm = String(r.user.name).replace(/[\[\]:*?\/\\]/g, " ").trim().slice(0, 28) || "Employee", k = nm, n = 2; while (names.has(k.toLowerCase())) k = nm.slice(0, 26) + " " + n++; names.add(k.toLowerCase()); nm = k;
     const ws = wb.addWorksheet(nm), rate = +r.user.rate || 3;
-    ws.mergeCells("A1:G1"); ws.getCell("A1").value = "EXPENSE SHEET  |  " + ML; ws.getCell("A1").fill = navy; ws.getCell("A1").font = { bold: true, size: 14, color: { argb: "FFFFFFFF" } }; ws.getCell("A1").alignment = { vertical: "middle", horizontal: "left" }; ws.getRow(1).height = 26;
-    ws.mergeCells("A2:G2"); ws.getCell("A2").value = r.user.name; ws.getCell("A2").font = { bold: true, size: 12 };
-    ["S. No.", "Date of Visit", "Application Name", "Company Name", "From", "To", "KM"].forEach((t, i) => { const c = ws.getCell(3, i + 1); c.value = t; c.fill = navy; c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; c.border = bd; });
-    [8, 16, 34, 28, 22, 22, 9].forEach((w, i) => ws.getColumn(i + 1).width = w);
-    let row = 4;
+    const AR = (o) => ({ name: "Arial", size: 10, ...o }), fillOf = a => ({ type: "pattern", pattern: "solid", fgColor: { argb: a } }), bd2 = { top: { style: "thin", color: { argb: "FFBFBFBF" } }, left: { style: "thin", color: { argb: "FFBFBFBF" } }, bottom: { style: "thin", color: { argb: "FFBFBFBF" } }, right: { style: "thin", color: { argb: "FFBFBFBF" } } };
+    const DAYC = ["FFBDD7EE", "FFC6E0B4", "FFFFE699", "FFCCC0DA"];   // each visit day gets the next colour (blue, green, yellow, purple)
+    ws.mergeCells("A1:H1"); const t1 = ws.getCell("A1"); t1.value = "EXPENSE SHEET  |  " + ML.toUpperCase(); t1.fill = navy; t1.font = AR({ bold: true, size: 15, color: { argb: "FFFFFFFF" } }); t1.alignment = { vertical: "middle", horizontal: "center" }; ws.getRow(1).height = 28;
+    ws.mergeCells("A2:H2"); const t2 = ws.getCell("A2"); t2.value = r.user.name; t2.fill = fillOf("FFD9E1F2"); t2.font = AR({ bold: true, size: 11, color: { argb: "FF1F3864" } }); t2.alignment = { vertical: "middle", horizontal: "center" }; ws.getRow(2).height = 20;
+    ["S. No.", "Date of Visit", "Application Name", "Company Name", "From", "To", "KM", "Month"].forEach((t, i) => { const c = ws.getCell(3, i + 1); c.value = t; c.fill = navy; c.font = AR({ bold: true, color: { argb: "FFFFFFFF" } }); c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; c.border = bd2; });
+    ws.getRow(3).height = 20;
+    [7, 14, 36, 26, 24, 24, 14, 12].forEach((w, i) => ws.getColumn(i + 1).width = w);
+    let row = 4, di = 0;
     for (const d of r.days) {
-      const first = row;
+      const first = row, col = DAYC[di++ % DAYC.length], dt = new Date(d.date + "T00:00:00Z");
       d.rows.forEach((x, i) => {
         ws.getCell(row, 1).value = { formula: "ROW()-ROW($A$3)", result: row - 3 };
-        if (i === 0) { ws.getCell(row, 2).value = new Date(d.date + "T00:00:00Z"); ws.getCell(row, 2).numFmt = "dd-mmm-yyyy"; }
-        ws.getCell(row, 3).value = x.app; ws.getCell(row, 4).value = x.company; ws.getCell(row, 5).value = x.from; ws.getCell(row, 6).value = x.to; ws.getCell(row, 7).value = x.km;
-        for (let c = 1; c <= 7; c++) { const cell = ws.getCell(row, c); cell.border = bd; cell.alignment = { vertical: "middle", horizontal: c === 1 || c === 2 || c === 7 ? "center" : "left", wrapText: true }; }
+        if (i === 0) ws.getCell(row, 2).value = dt;
+        ws.getCell(row, 3).value = x.app; ws.getCell(row, 4).value = x.company; ws.getCell(row, 5).value = x.from; ws.getCell(row, 6).value = x.to; ws.getCell(row, 7).value = x.km; ws.getCell(row, 8).value = dt;
+        ws.getCell(row, 2).numFmt = "dd-mmm-yyyy"; ws.getCell(row, 7).numFmt = "#,##0.0"; ws.getCell(row, 8).numFmt = "mmm-yyyy";
+        for (let c = 1; c <= 8; c++) { const cell = ws.getCell(row, c); cell.fill = fillOf(col); cell.border = bd2; cell.font = c === 2 ? AR({ bold: true, color: { argb: "FF1F3864" } }) : AR({}); cell.alignment = { vertical: "middle", horizontal: c === 1 || c === 2 || c === 7 || c === 8 ? "center" : "left", wrapText: true }; }
         if (x.company) ws.getCell(row, 4).dataValidation = { type: "list", allowBlank: true, formulae: ["Lists!$A$2:$A$" + (BANKS.length + 1)] };
         row++;
       });
       if (row - 1 > first) ws.mergeCells("B" + first + ":B" + (row - 1));
     }
-    const last = row - 1, tot = row + 1;
-    const lab = (rw, t) => { ws.mergeCells("E" + rw + ":F" + rw); const c = ws.getCell("E" + rw); c.value = t; c.font = { bold: true }; c.alignment = { horizontal: "right" }; };
-    lab(tot, "Total KM"); ws.getCell("G" + tot).value = { formula: last >= 4 ? "SUM(G4:G" + last + ")" : "0", result: r.totalKm };
-    lab(tot + 1, "Rate per KM (₹)"); ws.getCell("G" + (tot + 1)).value = rate;
-    lab(tot + 2, "Total Fuel Amount (Total KM × Rate)"); ws.getCell("G" + (tot + 2)).value = { formula: "G" + tot + "*G" + (tot + 1), result: r.totalKm * rate };
-    for (let q = tot; q <= tot + 2; q++) { ws.getCell("G" + q).font = { bold: true }; ws.getCell("G" + q).alignment = { horizontal: "center" }; ws.getCell("G" + q).border = bd; }
-    ws.getCell("G" + (tot + 1)).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } };
+    const last = row - 1, tot = row + 1, GOLD = "FFFFD966";
+    const lab = (rw, t) => { ws.mergeCells("E" + rw + ":F" + rw); const c = ws.getCell("E" + rw); c.value = t; c.font = AR({ bold: true, size: 11 }); c.fill = fillOf(GOLD); c.alignment = { horizontal: "right", vertical: "middle" }; ws.getCell("F" + rw).fill = fillOf(GOLD); [c, ws.getCell("F" + rw)].forEach(z => z.border = bd2); };
+    lab(tot, "Total KM"); ws.getCell("G" + tot).value = { formula: last >= 4 ? "SUM(G4:G" + last + ")" : "0", result: r.totalKm }; ws.getCell("G" + tot).numFmt = "#,##0.0";
+    lab(tot + 1, "Rate per KM (₹)"); ws.getCell("G" + (tot + 1)).value = rate; ws.getCell("G" + (tot + 1)).numFmt = "\u20b9#,##0";
+    lab(tot + 2, "Total Fuel Amount (Total KM × Rate)"); ws.getCell("G" + (tot + 2)).value = { formula: "G" + tot + "*G" + (tot + 1), result: r.totalKm * rate }; ws.getCell("G" + (tot + 2)).numFmt = "\u20b9#,##0.00";
+    for (let q = tot; q <= tot + 2; q++) { const g = ws.getCell("G" + q); g.font = AR({ bold: true, size: 11, color: q === tot + 1 ? { argb: "FF0000FF" } : undefined }); g.fill = fillOf(q === tot + 1 ? "FFFFF2CC" : GOLD); g.alignment = { horizontal: "center", vertical: "middle" }; g.border = bd2; ws.getRow(q).height = 20; }
+    ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
     ws.views = [{ state: "frozen", ySplit: 3 }];
     info.push({ r, nm, tot, rate });
   }
