@@ -824,9 +824,17 @@ async function fuelXlsx(list) {
   dash.getCell("G" + gt).value = { formula: sumf("G"), result: info.reduce((a, x) => a + x.r.totalKm, 0) }; dash.getCell("H" + gt).value = { formula: sumf("H"), result: info.reduce((a, x) => a + x.r.totalKm * x.rate, 0) }; dash.getCell("H" + gt).numFmt = "#,##0";
   for (let c = 1; c <= 9; c++) { const cc = dash.getCell(gt, c); cc.font = { bold: true }; cc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDDE6F5" } }; cc.border = bd; if (c >= 5 && c <= 8) cc.alignment = { horizontal: "center" }; }
   dash.views = [{ state: "frozen", ySplit: 4 }]; wb.views = [{ activeTab: 0 }];
-  const buf = await wb.xlsx.writeBuffer(), a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-  a.download = (list.length === 1 ? "Fuel " + list[0].user.name : "Fuel Expense All Employees") + " " + mo + ".xlsx"; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000); toast("Excel ready ✓");
+  let buf; try { buf = await wb.xlsx.writeBuffer(); } catch (e) { toast("Excel could not be created: " + (e.message || e), 6000); return; }
+  const name = (list.length === 1 ? "Fuel " + list[0].user.name : "Fuel Expense All Employees") + " " + mo + ".xlsx", mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const blob = new Blob([buf], { type: mime }), url = URL.createObjectURL(blob), old = $("#fxd"); if (old) old.remove();
+  const canShare = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([blob], name, { type: mime })] })); } catch (e) { return false; } })();
+  // phones block downloads that do not start from a tap, so show a card with real buttons (works on every phone)
+  document.body.insertAdjacentHTML("beforeend", '<div id="fxd" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2600;display:flex;align-items:flex-end;justify-content:center"><div class="card" style="max-width:520px;width:100%;margin:0;border-radius:14px 14px 0 0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))"><h2>✅ Excel ready</h2><div class="mute" style="word-break:break-all;margin-bottom:10px">' + esc(name) + '</div>' +
+    '<a class="btn g2 big" id="fxA" href="' + url + '" download="' + esc(name) + '" style="display:block;text-align:center;text-decoration:none">⬇ Download Excel</a>' + (canShare ? '<button class="btn o big" id="fxS" style="width:100%;margin-top:8px">📤 Share / Open in…</button>' : '') + '<button class="btn gh" id="fxC" style="width:100%;margin-top:8px">Close</button></div></div>');
+  $("#fxC").onclick = () => { $("#fxd").remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+  $("#fxA").onclick = () => { setTimeout(() => { const m = $("#fxd"); if (m) m.remove(); }, 1500); toast("Downloading… check your Downloads / notification bar", 5000); };
+  if ($("#fxS")) $("#fxS").onclick = async () => { try { await navigator.share({ files: [new File([blob], name, { type: mime })], title: name }); } catch (e) { } };
+  if (!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) $("#fxA").click();
 }
 
 /* ======= admin dashboard ======= */
