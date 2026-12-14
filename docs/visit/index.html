@@ -87,7 +87,10 @@ const fmtD = s => { if (!s) return ""; const d = new Date(String(s).length === 1
 const gmap = g => g && g.lat ? "https://www.google.com/maps?q=" + g.lat + "," + g.lng : "";
 function loadScript(src) { return new Promise((res, rej) => { if (document.querySelector('script[src="' + src + '"]')) return res(); const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load " + src)); document.head.appendChild(s); }); }
 function plotArea(s) { s = String(s || "").toLowerCase(); const m = s.match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)/); if (m) return +(+m[1] * +m[2]).toFixed(2); return 0; }
-const lw = d => { const L = parseFloat(d ? d.plotL : ($('[data-k="plotL"]') || {}).value) || 0, W = parseFloat(d ? d.plotW : ($('[data-k="plotW"]') || {}).value) || 0; return L && W ? +(L * W).toFixed(2) : 0; };
+const lw = d => { const g = k => parseFloat(d ? d[k] : ($('[data-k="' + k + '"]') || {}).value) || 0, E = g("plotEW"), N = g("plotNS"); return E && N ? +(E * N).toFixed(2) : 0; };
+// old visits stored Width (along the road) / Length (depth): convert them to East-West / North-South once
+const ROAD_SIDE = v => { const B = { S: v.bS, N: v.bN, E: v.bE, W: v.bW }; return ["S", "N", "E", "W"].find(d => ROAD_RE.test(String(B[d] || ""))) || "S"; };
+function normPlot(v) { if (v && v.plotEW == null && v.plotNS == null && (v.plotW || v.plotL)) { const ns = ROAD_SIDE(v) === "N" || ROAD_SIDE(v) === "S"; v.plotEW = ns ? v.plotW : v.plotL; v.plotNS = ns ? v.plotL : v.plotW; } return v; }
 function parseGeo(t) { t = String(t || ""); const m = t.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); if (!m) return null; const lat = +m[1], lng = +m[2]; if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null; return { lat: +lat.toFixed(6), lng: +lng.toFixed(6), acc: null, t: Date.now(), manual: true }; }
 function distM(a, b) { const R = 6371000, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
 const normName = x => String(x || "").toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g, "");
@@ -111,7 +114,7 @@ const SECS = [
   { t: "Address at site", f: [["hn", "HN / Plot no."], ["wn", "Ward no."], ["gali", "Gali / Mohalla"], ["village", "Village / Colony"], ["teh", "Teh / Post"], ["dist", "District"], ["landmark", "Landmark"], ["pin", "Pin code", "pin"]] },
   { t: "Type of property", f: [["structure", "Structure type", OPT.structure], ["use", "Use (Resi/Com/Mix/Ind)", OPT.use], ["locClass", "Mid / Low / High", OPT.locClass], ["locType", "Locality Resi / Comm", OPT.locType], ["occupied", "Occupied by", OPT.occ], ["occName", "Occupied person name"], ["tenure", "Tenure"], ["age", "Age of property (yrs)", "num"], ["floors", "No. of floors", OPT.floors], ["onFloor", "Located on floor"], ["slab", "Slab type", OPT.slab], ["toiletKitchen", "Toilet & kitchen avail.", OPT.yn], ["proposedWork", "Proposed work if any"], ["workStage", "Work stage"], ["exteriors", "Exteriors of property"]] },
   { t: "Four boundaries as per site", f: [["bE", "East"], ["bW", "West"], ["bN", "North"], ["bS", "South"]] },
-  { t: "Plot", f: [["plotW", "Width (ft)", "num"], ["plotL", "Length (ft)", "num"], ["plotArea", "Plot area (sqft) — auto / manual", "num"]], floors: true },
+  { t: "Plot", f: [["plotEW", "East to West (ft)", "num"], ["plotNS", "North to South (ft)", "num"], ["plotArea", "Plot area (sqft) — auto / manual", "num"]], floors: true },
   { t: "Locality", f: [["roadType", "Type of Road", OPT.road], ["roadWidth", "Road Width (ft)", "num"], ["demarcation", "Demarcation of plot", ["None", "Temporary", "Permanent", "Partial"], 0, "propType:Plot"], ["meter", "Electricity Meter", OPT.yn, 0, "propType:!Plot"], ["meterNo", "Meter No.", "", 0, "meter&propType:!Plot"], ["bill", "Electricity Bill", OPT.yn, 0, "propType:!Plot"], ["custNo", "Customer No.", "", 0, "bill&propType:!Plot"]] },
   { t: "Risks", risk: [["nala", "Nala"], ["ht", "HT line"], ["grave", "Grave yard"], ["river", "River bank"], ["master", "As per master plan"], ["negative", "Negative area"]] },
   { t: "Remarks & rates", f: [["landRate", "Land rate in locality (₹/sqft)", "num"], ["unitValue", "House / unit value in locality (₹)", "num"], ["remarks", "Remarks of visitor (Hindi chalega)", "area"]] }
@@ -205,7 +208,7 @@ async function reverse(g) {   // fill village / tehsil / district from location 
 const EX = { applicant: "Ramesh Patidar", so: "S/o Mohanlal Patidar", mobile: "9876543210", personMet: "Ramesh Patidar", personMobile: "9876543210",
   hn: "12", wn: "5", gali: "Lane near Ram Mandir", village: "Rinda", teh: "Mandsaur", dist: "Mandsaur", landmark: "Near Gram Panchayat", pin: "458001",
   tenure: "Since 2015", age: "8", onFloor: "GF", proposedWork: "FF construction", workStage: "Slab casted", exteriors: "Plaster + paint",
-  bE: "Road", bW: "House of Mohanlal", bN: "Open plot", bS: "House of Suresh", plotL: "30", plotW: "50", plotArea: "1500",
+  bE: "Road", bW: "House of Mohanlal", bN: "Open plot", bS: "House of Suresh", plotNS: "30", plotEW: "50", plotArea: "1500",
   roadWidth: "20", meterNo: "MPWZ1234567", custNo: "N1234567890", remarks: "G+1 RCC makan, 20 ft CC road, boundaries match", landRate: "1200", unitValue: "1500000",
   visitBy: "Sandeep Patidar", bua: "800", struct: "RCC", interior: "Tiles / PCC / Stone", comp: "2 Room + Kitchen", stage: "Completed" };
 const ph = k => EX[k] ? ' placeholder="e.g. ' + esc(EX[k]) + '"' : '';
@@ -310,7 +313,7 @@ document.addEventListener("change", async e => {
 function bindNew() {
   paintGeo();
   const app = $("#app");
-  app.oninput = e => { if (e.target.id === "mgeo") { const g = parseGeo(e.target.value); if (g) { const key = g.lat + "," + g.lng; if (S.rkey !== key) { S.rkey = key; clearTimeout(S.rt); S.rt = setTimeout(() => reverse(g), 900); } } $("#mgeoMsg").innerHTML = !e.target.value ? "" : g ? '<span class="ok">✓ ' + g.lat + ', ' + g.lng + ' — <a target="_blank" href="' + gmap(g) + '">view on map</a></span>' : '<span class="bad">Not understood — write like: 24.0734, 75.0693</span>'; } if (["plotL", "plotW"].includes(e.target.dataset.k)) { const a = lw(); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
+  app.oninput = e => { if (e.target.id === "mgeo") { const g = parseGeo(e.target.value); if (g) { const key = g.lat + "," + g.lng; if (S.rkey !== key) { S.rkey = key; clearTimeout(S.rt); S.rt = setTimeout(() => reverse(g), 900); } } $("#mgeoMsg").innerHTML = !e.target.value ? "" : g ? '<span class="ok">✓ ' + g.lat + ', ' + g.lng + ' — <a target="_blank" href="' + gmap(g) + '">view on map</a></span>' : '<span class="bad">Not understood — write like: 24.0734, 75.0693</span>'; } if (["plotEW", "plotNS"].includes(e.target.dataset.k)) { const a = lw(); $('[data-k="plotArea"]').value = a || ""; } if (e.target.dataset.k === "mobile") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); clearTimeout(S.dt); S.dt = setTimeout(saveDraft, 400); };
   app.onchange = e => { const k = e.target.dataset.k || ""; if (/^flr\..+\.floor$/.test(k) && e.target.value && $$('#floors select[data-k$=".floor"]').filter(x => x.value === e.target.value).length > 3) { toast(e.target.value + " can be selected at most 3 times", 4000); e.target.value = ""; } if (/^risk\..+\.type$/.test(k)) { const row = e.target.closest(".rk"), t = e.target.value; row.querySelector("[data-k$='.name']").style.display = t === "Other" ? "" : "none"; row.querySelector("[data-k$='.note']").style.display = t && t !== "No risk" ? "" : "none"; } deps(); saveDraft(); };
   app.onclick = e => { if (e.target.id === "addFloor") { $("#floors").insertAdjacentHTML("beforeend", floorRow("f" + Date.now().toString(36), {})); $("#floors").lastElementChild.querySelector("select").focus(); saveDraft(); } if (e.target.id === "addRisk") { $("#risks").insertAdjacentHTML("beforeend", riskRow("c" + Date.now().toString(36), {})); $("#risks").lastElementChild.querySelector("input").focus(); saveDraft(); } if (e.target.dataset.del != null) { (e.target.closest(".flb") || e.target.closest(".row")).remove(); saveDraft(); } };
   deps();
@@ -400,7 +403,7 @@ async function fetchAll() {
     if (!j.ok) { toast("Server: " + j.error); return; }
     const local = S.list.filter(v => !v.synced && !v.server); const ids = new Set(j.rows.map(v => v.id));
     const upd = new Set(local.filter(v => v._upd).map(v => v.id));
-    S.list = local.filter(v => v._upd || !ids.has(v.id)).concat(j.rows.filter(v => !upd.has(v.id)).sort((a, b) => (b.createdAt || b.savedAt || 0) - (a.createdAt || a.savedAt || 0)));
+    S.list = local.filter(v => v._upd || !ids.has(v.id)).concat(j.rows.map(normPlot).filter(v => !upd.has(v.id)).sort((a, b) => (b.createdAt || b.savedAt || 0) - (a.createdAt || a.savedAt || 0)));
     LS.set("visits", S.list.slice(0, 2000));
     if (S.view === "map") drawMarkers(); if (S.view === "list") render();
   } catch (e) { }
@@ -435,20 +438,24 @@ function vView(v) {
 }
 /* ======= plot sketch (road always at the bottom, compass shows true directions) ======= */
 const ROAD_RE = /road|रोड|सड़क|सडक|sadak|rasta|रास्ता|marg|मार्ग|highway|street|gali|गली|lane|\brd\b|\bnh\b/i;
+S.list.forEach(normPlot);
 function floorLines(v) {   // floor-wise list: GF / RCC / 1000 sqft
   if (v.propType === "Plot") return [];
   return flCols(v.fl || {}).map(c => { const r = (v.fl || {})[c] || {}; return { fl: flBase(c), base: flBase(c), st: r.struct || "", bua: String(r.bua || "").trim(), n: parseFloat(r.bua) || 0 }; }).filter(x => x.st || x.bua);
 }
 function sketchSvg(v) {
   const has = x => String(x == null ? "" : x).trim() !== "";
-  if (!has(v.plotL) && !has(v.plotW) && !has(v.plotArea)) return "";
+  v = normPlot({ ...v });
+  if (!has(v.plotEW) && !has(v.plotNS) && !has(v.plotArea)) return "";
   const B = { N: v.bN, E: v.bE, S: v.bS, W: v.bW }, DN = { N: "North", E: "East", S: "South", W: "West" };
   const roads = ["S", "N", "E", "W"].filter(d => ROAD_RE.test(String(B[d] || "")));
   const R = roads[0] || "S";                                   // the road side goes to the bottom
   const POS = { S: { top: "N", right: "E", bottom: "S", left: "W" }, N: { top: "S", right: "W", bottom: "N", left: "E" }, E: { top: "W", right: "N", bottom: "E", left: "S" }, W: { top: "E", right: "S", bottom: "W", left: "N" } }[R];
   const at = {}; Object.keys(POS).forEach(p => { at[POS[p]] = p; });   // direction -> position on paper
   const fl = x => { const n = parseFloat(x); return n > 0 ? n : 0; };
-  let L = fl(v.plotL), W = fl(v.plotW);                         // width = along the road (horizontal), length = depth (vertical)
+  const alongRoad = R === "N" || R === "S";                      // the side along the road is drawn horizontal, the depth vertical
+  const rawW = alongRoad ? v.plotEW : v.plotNS, rawL = alongRoad ? v.plotNS : v.plotEW;
+  let L = fl(rawL), W = fl(rawW);
   const fls = floorLines(v), isB = fls.length > 0;
   const ratio = L && W ? Math.min(2.2, Math.max(isB ? 0.72 : 0.45, W / L)) : 1;
   const MAX = 330, pw = ratio >= 1 ? MAX : Math.round(MAX * ratio), ph = ratio >= 1 ? Math.round(MAX / ratio) : MAX;
@@ -481,7 +488,7 @@ function sketchSvg(v) {
       "";
   } else s += txt(cx, Y + ph / 2 - 6, ["PLOT"], "middle", 18, "#000", 1) + (area ? txt(cx, Y + ph / 2 + 18, ["Area: " + area + " sq ft"], "middle", 15, "#000", 1) : "");
   // dimensions
-  const wl = ft(v.plotW), ll = ft(v.plotL);
+  const wl = ft(rawW), ll = ft(rawL);
   if (wl) s += '<line x1="' + X + '" y1="' + (Y - 14) + '" x2="' + XR + '" y2="' + (Y - 14) + '" stroke="#e8772e" stroke-width="2"/><line x1="' + X + '" y1="' + (Y - 20) + '" x2="' + X + '" y2="' + (Y - 8) + '" stroke="#e8772e" stroke-width="2"/><line x1="' + XR + '" y1="' + (Y - 20) + '" x2="' + XR + '" y2="' + (Y - 8) + '" stroke="#e8772e" stroke-width="2"/>' + txt(cx, Y - 20, [wl], "middle", 16, "#c45a10", 1);
   if (ll) s += '<line x1="' + (X - 14) + '" y1="' + Y + '" x2="' + (X - 14) + '" y2="' + YB + '" stroke="#e8772e" stroke-width="2"/><line x1="' + (X - 20) + '" y1="' + Y + '" x2="' + (X - 8) + '" y2="' + Y + '" stroke="#e8772e" stroke-width="2"/><line x1="' + (X - 20) + '" y1="' + YB + '" x2="' + (X - 8) + '" y2="' + YB + '" stroke="#e8772e" stroke-width="2"/><text transform="translate(' + (X - 22) + ' ' + (Y + ph / 2) + ') rotate(-90)" text-anchor="middle" font-size="16" font-weight="700" fill="#c45a10">' + esc(ll) + '</text>';
   // four boundaries
